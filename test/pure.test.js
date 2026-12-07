@@ -85,24 +85,32 @@ test('sameLoc proximity', () => {
   assert.ok(!P.sameLoc({ lat: 56.95, lon: 24.11 }, { lat: 56.99, lon: 24.11 }));
 });
 
+// Daily dates from..to (inclusive), 'YYYY-MM-DD'
+const days = (from, to) => { const out = []; for (let t = Date.parse(from); t <= Date.parse(to); t += 864e5) out.push(new Date(t).toISOString().slice(0, 10)); return out; };
+
 test('processClimate reduces a daily series', () => {
   // synthetic: 3 full years, mean rising 1 deg/yr, plus a partial current year
-  const time = [], mean = [];
   const y0 = new Date().getFullYear() - 3;
-  for (let y = y0; y < y0 + 3; y++) {
-    for (let m = 1; m <= 12; m++) {
-      for (let d = 1; d <= 30; d++) {
-        time.push(`${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
-        mean.push((y - y0) + 5 + Math.sin(m)); // ~5..8 with seasonal wobble
-      }
-    }
-  }
+  const time = days(`${y0}-01-01`, `${y0 + 2}-12-31`);
+  const mean = time.map(s => (+s.slice(0, 4) - y0) + 5 + Math.sin(+s.slice(5, 7))); // ~5..8 with seasonal wobble
   const out = P.processClimate(time, mean);
   assert.equal(out.annual.length, 3);           // 3 full years, partial current year has 0 days
   assert.ok(out.annual[0].year === y0);
   assert.ok(out.annual[2].mean > out.annual[0].mean); // warming trend preserved
   assert.ok(out.sd > 0 && Number.isFinite(out.centre));
   assert.equal(out.doyClim.length, 367);
+});
+
+test('processClimate: a year without its 31 December is not complete', () => {
+  // The archive lags about a week: in late December last year's data stops mid-month
+  const y = new Date().getFullYear() - 1;
+  const time = days(`${y - 1}-01-01`, `${y}-12-16`);
+  const out = P.processClimate(time, time.map(() => 5));
+  assert.equal(out.annual.find(a => a.year === y - 1).full, true);
+  assert.equal(out.annual.find(a => a.year === y).full, false, 'shown as partial, not as complete');
+  // The current year is shown as partial
+  const now = new Date().getFullYear(), t2 = days(`${now}-01-01`, `${now}-01-20`);
+  assert.equal(P.processClimate(t2, t2.map(() => 1)).annual[0].full, false);
 });
 
 test('median ignores missing values', () => {

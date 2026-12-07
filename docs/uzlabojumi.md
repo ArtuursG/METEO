@@ -135,6 +135,12 @@ pieprasījumu dienā, D1 5M nolasītu rindu dienā).
 - [x] Drošība: pārlūka atrašanās vieta noapaļota līdz ~1 km, nekas netiek ielādēts no CDN vai Google Fonts,
       worker pieņem tikai GET/HEAD un pārbauda stacijas identifikatoru, `noopener` visām ārējām saitēm.
 
+## 13. Labojumi (2.2.2)
+
+- [x] Tabulas dienas pārlūkā uz rietumiem no UTC (ASV) vairs nenobīdās par dienu atpakaļ.
+- [x] Klimats: gads skaitās pilns tikai ar 31. decembri (līdz tam tas ir daļējs un nav ~0,3 °C par siltu).
+- [x] Kājenē "Modeļi" tulkots, kājenes saites pasvītrotas, tabulas ritināmas ar tastatūru.
+
 ## Vēlāk
 
 - EUMETNET OPERA radars (CC BY 4.0, 1 km / 5 min). Dati nāk kā faili, nevis kartes

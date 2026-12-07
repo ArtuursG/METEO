@@ -63,10 +63,14 @@ const _avg=a=>a.reduce((s,v)=>s+v,0)/a.length;
 // Reduce daily-mean temperature series to {annual, doyClim, centre, sd} for the Climate tab
 function processClimate(time,mean){
   const byYear={}, doySum=new Array(367).fill(0), doyCnt=new Array(367).fill(0);
+  // A year counts as complete only once its 31 December is in: the archive runs about
+  // a week behind, and a year missing its last weeks of December reads too warm
+  const ended=new Set();
   for(let i=0;i<time.length;i++){
     const v=mean[i]; if(v==null)continue;
     const s=time[i], y=+s.slice(0,4);
     (byYear[y]=byYear[y]||[]).push(v);
+    if(s.slice(5,10)==='12-31')ended.add(y);
     if(y>=1991&&y<=2020){
       const d=new Date(s+'T00:00');
       const doy=Math.floor((d-new Date(d.getFullYear(),0,0))/864e5);
@@ -75,8 +79,8 @@ function processClimate(time,mean){
   }
   const thisYear=new Date().getFullYear();
   const annual=Object.keys(byYear).map(Number).sort((a,b)=>a-b).map(y=>({
-    year:y, mean:_avg(byYear[y]), full:byYear[y].length>=350
-  })).filter(a=>a.full||a.year===thisYear);
+    year:y, mean:_avg(byYear[y]), full:ended.has(y)&&byYear[y].length>=350
+  })).filter(a=>a.full||a.year>=thisYear-1); // last year stays, as partial, until its December is in
   const doyClim=new Array(367).fill(null);
   for(let d=1;d<=366;d++){
     let s=0,c=0;

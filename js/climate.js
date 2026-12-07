@@ -1,7 +1,7 @@
 // ─── CLIMATE & MODEL VERIFICATION ───────────────────────────────────────────
 
 // ─── CLIMATE (ERA5 via Open-Meteo Archive) ───────────────────────────────────
-const CLIM_PFX='clim2_';
+const CLIM_PFX='clim3_'; // 3: a year is complete only with its 31 December (2.2.2)
 let _climKey=null;   // coord key of the currently rendered climate view
 // stripeColor, processClimate live in pure.js
 
@@ -18,7 +18,16 @@ async function fetchClimate(key){
   const j=await r.json();
   if(!j.daily?.temperature_2m_mean)throw new Error('no data');
   const d=processClimate(j.daily.time,j.daily.temperature_2m_mean);
-  try{localStorage.setItem(CLIM_PFX+key,JSON.stringify({ts:Date.now(),d}));}catch{}
+  try{
+    // Saved views of earlier versions and of places not opened for a week go first
+    for(const k of Object.keys(localStorage)){
+      if(!/^clim\d*_/.test(k))continue;
+      let old=!k.startsWith(CLIM_PFX);
+      if(!old){try{old=!(Date.now()-JSON.parse(localStorage.getItem(k)).ts<7*864e5);}catch{old=true;}}
+      if(old)localStorage.removeItem(k);
+    }
+    localStorage.setItem(CLIM_PFX+key,JSON.stringify({ts:Date.now(),d}));
+  }catch{}
   return d;
 }
 

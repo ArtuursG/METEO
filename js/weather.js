@@ -35,9 +35,11 @@ function nightKey(k,night){return night&&k==='clear'?'night':night&&k==='partly'
 // Formats an ISO datetime string to short date label used on chart x-axis
 function fmtHour(isoStr){return chartTimeLabel(isoStr,LOCALE);}
 
-// Formats an ISO date string to a localised weekday + date for the forecast table
+// Formats an ISO date string to a localised weekday + date for the forecast table.
+// The date is the place's calendar day: read and shown in UTC, so a browser west of UTC
+// does not show the day before.
 function fmtDate(isoStr){
-  const d=new Date(isoStr);
-  const wd=d.toLocaleDateString(LOCALE,{weekday:'long'});
-  return `<span class="dl">${wd[0].toUpperCase()+wd.slice(1)}</span> ${d.toLocaleDateString(LOCALE,{day:'numeric',month:'long'})}`;
+  const d=new Date(String(isoStr).slice(0,10)+'T12:00:00Z');
+  const wd=d.toLocaleDateString(LOCALE,{weekday:'long',timeZone:'UTC'});
+  return `<span class="dl">${wd[0].toUpperCase()+wd.slice(1)}</span> ${d.toLocaleDateString(LOCALE,{day:'numeric',month:'long',timeZone:'UTC'})}`;
 }

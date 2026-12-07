@@ -245,6 +245,7 @@ tr.verif-best td:first-child{box-shadow:inset 2px 0 0 var(--acc)}
 
 /* ── TABLE ──────────────────────────────────────────────────────────────────── */
 .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tw:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 table{width:100%;border-collapse:collapse;font-size:13px;min-width:580px}
 th{text-align:left;padding:9px 12px;color:var(--t3);font-weight:500;border-bottom:1px solid var(--line);white-space:nowrap;font-size:10px;text-transform:uppercase;letter-spacing:.8px}
 td{padding:11px 12px;border-bottom:1px solid var(--line);color:var(--t2);font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:12.5px}
@@ -304,8 +305,8 @@ tr:hover td{background:var(--s2)}
 
 /* ── FOOTER ─────────────────────────────────────────────────────────────────── */
 footer{text-align:center;padding:2rem 1rem;color:var(--t3);font-size:11px;border-top:1px solid var(--line);margin-top:2rem;line-height:1.7}
-footer a{color:var(--acc);text-decoration:none}
-footer a:hover{text-decoration:underline}
+footer a{color:var(--acc);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--acc) 45%,transparent);text-underline-offset:2px}
+footer a:hover{text-decoration-color:currentColor}
 
 @media(max-width:600px){
   /* Header - logo + tema poga 1. rindā, meklēšana 2. rindā */

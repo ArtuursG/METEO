@@ -111,8 +111,8 @@ test.before(async () => {
 test.after(async () => { await browser?.close(); server.close(); });
 
 // A fresh browser profile with the stand-ins in place; collects what went wrong on its pages
-async function profile({ width = 1280, height = 900 } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, geolocation: { latitude: 56.9496487, longitude: 24.1051846 }, permissions: ['geolocation'] });
+async function profile({ width = 1280, height = 900, timezoneId = 'Europe/Riga' } = {}) {
+  const ctx = await browser.newContext({ timezoneId, viewport: { width, height }, geolocation: { latitude: 56.9496487, longitude: 24.1051846 }, permissions: ['geolocation'] });
   const seen = { csp: [], errors: [], injected: [], unknownHosts: new Set(), offline: false, exactPosition: false };
   await ctx.addInitScript(() => {
     window.__csp = []; window.__workers = 0;
@@ -221,7 +221,7 @@ test('names from a shared link are shown as text, never run', async () => {
   await ctx.close();
 });
 
-test('header buttons stay together at the right edge; UTC switches the clock times', async () => {
+test('header buttons stay together at the right edge; UTC switches the clock times; days follow the place', async () => {
   for (const width of [1920, 1280, 390]) {
     const { ctx, page, shot } = await profile({ width, height: 800 });
     for (const p of [HOME, '/stacija-lvgmc.html?id=G0&lat=56.95&lon=24.1&name=Stacija']) {
@@ -251,6 +251,16 @@ test('header buttons stay together at the right edge; UTC switches the clock tim
   assert.notEqual(utcSun, localSun, 'sunrise and sunset change with the UTC button');
   assert.match(utcSun, /05:31/, 'Riga 07:31 is 05:31 UTC');
   await ctx.close();
+  // A browser west of UTC still shows the place's own days in the table
+  const west = await profile({ timezoneId: 'America/New_York' });
+  await west.page.goto(base + HOME);
+  await forecastReady(west.page);
+  await west.page.evaluate(() => switchTab('table'));
+  await west.page.waitForSelector('#forecastTable .ft-day');
+  const firstDay = await west.page.evaluate(() => document.querySelector('#forecastTable .ft-day').textContent);
+  const rigaToday = new Date(NOW + RIGA_OFFSET).toLocaleDateString('lv-LV', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  assert.ok(firstDay.endsWith(rigaToday), `first table day "${firstDay}" is Riga's today "${rigaToday}"`);
+  await west.ctx.close();
 });
 
 test('station pressure with its 3 h tendency, and warning areas on the radar map', async () => {

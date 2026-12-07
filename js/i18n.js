@@ -180,6 +180,7 @@ const STR = {
 
     'share.text': 'Laika prognoze - {city}',
     'footer.data': 'Dati',
+    'footer.models': 'Modeļi',
 
     'about.title': 'Par vietni',
     'about.body': 'prognoze.lv ir bezmaksas atvērtā pirmkoda projekts, kas apkopo publiski pieejamus laika prognožu modeļus un Latvijas meteostaciju datus vienā skatā. Bez reklāmām un bez reģistrācijas.',
@@ -716,6 +717,7 @@ const STR = {
 
     'share.text': 'Weather forecast - {city}',
     'footer.data': 'Data',
+    'footer.models': 'Models',
 
     'about.title': 'About',
     'about.body': 'prognoze.lv is a free, open-source project that brings public weather forecast models and Latvian weather-station data together in one view. No ads, no sign-up.',

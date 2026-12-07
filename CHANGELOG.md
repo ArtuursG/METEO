@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.2.2 - 2026-12-07
+
+Fixes.
+
+- The forecast table showed the day before (Sunday 6 December instead of Monday 7 December) in a browser west of UTC, for example in America. Dates are now read as the place's calendar days. The browser test opens the table with a New York clock.
+- Climate: a year counted as complete once it had 350 days, so from about 22 December the year still missing its last two weeks was shown as complete, about 0.3 °C too warm, in the warming stripes and in the "latest complete year" line. A year is now complete only with its 31 December; until then it is drawn as partial. Saved climate views from before are discarded once, and views of places not opened for a week are cleaned up.
+- The footer's "Modeļi" was not translated in English.
+- Footer links are underlined, so they stand apart from the text around them. The forecast table and the model accuracy table can be scrolled with the keyboard on narrow screens.
+
 ## v2.2.1 - 2026-11-10
 
 Pressure and warnings on the map, the page without a network, a browser test, and a security pass.
