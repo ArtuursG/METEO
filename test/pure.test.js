@@ -189,3 +189,29 @@ test('the browser position is rounded to about 1 km before it is used or shared'
   // 0.01° is at most 1.1 km: half of that is the largest shift
   assert.ok(Math.abs(P.coarseCoord(57.123456)-57.123456)<=0.005);
 });
+
+test('roadCond: every LVC road condition has words in both languages, an order and a colour', () => {
+  const vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
+  const ctx = { localStorage: { getItem() { return null; }, setItem() {} }, location: { search: '' }, URLSearchParams, document: {} };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'i18n.js'), 'utf8') + ';this.STR=STR;', ctx);
+  for (const [value] of Object.entries(P.ROAD_COND)) {
+    const r = P.roadCond(value);
+    for (const lang of ['lv', 'en']) assert.ok(ctx.STR[lang][r.key], `${lang} words for ${value} (${r.key})`);
+    assert.ok(['dry', 'wet', 'bad'].includes(r.tone), value);
+    assert.ok(r.severity >= 0 && r.severity <= 5, value);
+  }
+  // The values seen from LVC and the DATEX II ones drivers meet in winter
+  for (const v of ['dry', 'moist', 'wet', 'wetAndDirty', 'frost', 'iceOrSnowOnRoad', 'slippery', 'snowOnTheRoad', 'slushOnRoad', 'blackIce', 'packedSnow'])
+    assert.notEqual(P.roadCond(v).key, 'road.other', v);
+  assert.equal(ctx.STR.lv[P.roadCond('slippery').key], 'Slidens');
+  assert.equal(P.roadCond('slippery').tone, 'bad');
+  assert.equal(P.roadCond('slippery').slippery, true);
+  assert.equal(P.roadCond('wet').slippery, false);
+  assert.ok(P.roadCond('blackIce').severity > P.roadCond('wet').severity);
+  // An unknown word is shown as "Cits", never as the English code; nothing at all stays empty
+  assert.equal(P.roadCond('somethingNew').key, 'road.other');
+  assert.equal(P.roadCond('toString').key, 'road.other');
+  assert.equal(P.roadCond(null), null);
+  assert.equal(P.roadCond(''), null);
+});

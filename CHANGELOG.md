@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.2.3 - 2026-12-10
+
+- Road condition in Latvian for every value LVC sends. It showed the raw code ("slippery") for anything other than the six values known before; now all DATEX II road condition values have words in both languages ("Slidens", "Sniegs uz ceļa", "Melnais ledus", "Šķīdonis"...), with a colour and an order in the station table. A value that is not on the list shows as "Cits", never as an English code.
+- The Today road line counts these too: slippery, snow, slush and ice reports mark a road as icy, as frost and ice did before.
+- One list of road conditions in `js/pure.js` replaces the copies in the radar, the station page and the road line. A unit test checks that every value has words in both languages, and the browser test checks the station table.
+
 ## v2.2.2 - 2026-12-07
 
 Fixes.

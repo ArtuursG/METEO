@@ -1,6 +1,6 @@
 {
   "name": "prognoze-lv",
-  "version": "2.2.2",
+  "version": "2.2.3",
   "description": "14 laika prognožu modeļu salīdzinājums, nokrišņu radars un Latvijas meteostacijas",
   "private": true,
   "scripts": {

@@ -15,8 +15,8 @@ const HOURS=24;
 
 applyStaticI18n();
 
-const ROAD_COND_KEY={dry:'road.dry',wet:'road.wet',moist:'road.moist',frost:'road.frost',iceOrSnowOnRoad:'road.ice',wetAndDirty:'road.wetdirty'};
-const roadCondLv=c=>c?(ROAD_COND_KEY[c]?t(ROAD_COND_KEY[c]):c):'-';
+// Words for the road condition: roadCond() in pure.js knows every LVC value
+const roadCondLv=c=>{const r=roadCond(c);return r?t(r.key):'-';};
 
 const windDirLv=deg=>deg==null?'':COMPASS[LANG][compassIndex(deg)];
 const noData=()=>t('stp.no_data');

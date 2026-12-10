@@ -53,6 +53,18 @@ test('ice from the road condition alone, also without a surface temperature',()=
   assert.equal(snow.coldest,null);
 });
 
+test('slippery, snow and slush from the condition alone count; wet does not',()=>{
+  for(const c of ['slippery','snowOnTheRoad','packedSnow','slushOnRoad','blackIce','icyPatches']){
+    const r=roadIceSummary([st(1,56.95,24.12,1.5,{roadCondition:c})],LAT,LON,{nowMs:NOW});
+    assert.equal(r?.level,'ice',c);
+    assert.equal(r.frost,1,c);
+  }
+  // Wet, water or an unknown word on a +1.5 surface: close to freezing at most
+  for(const c of ['wet','surfaceWater','somethingNew']){
+    assert.equal(roadIceSummary([st(1,56.95,24.12,1.5,{roadCondition:c})],LAT,LON,{nowMs:NOW})?.level,undefined,c);
+  }
+});
+
 test('near: no icy station but a surface at or below +1',()=>{
   const r=roadIceSummary([st(1,56.95,24.12,0.6),st(2,57.0,24.0,1),st(3,56.9,24.3,1.1)],LAT,LON,{nowMs:NOW});
   assert.equal(r.level,'near');

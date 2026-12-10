@@ -48,7 +48,9 @@ function forecast(q) {
   return out;
 }
 const hourStart = Math.floor(NOW / H) * H;
-const lvc = Array.from({ length: 6 }, (_, i) => ({ id: 'L' + i, name: 'A' + i + ' Stacija', lat: 56.9 + i * 0.05, lon: 24.0 + i * 0.05, time: iso(NOW - 10 * 60000), airTemp: 5 + i, surfaceTemp: 4, roadCondition: 'dry', windSpeed: 3, windDir: 200, nightMin: 1, dayMax: 9 }));
+// Road conditions as LVC sends them (DATEX II codes): every one must show in Latvian
+const ROAD = ['dry', 'wet', 'slippery', 'snowOnTheRoad', 'iceOrSnowOnRoad', 'somethingNew'];
+const lvc = Array.from({ length: 6 }, (_, i) => ({ id: 'L' + i, name: 'A' + i + ' Stacija', lat: 56.9 + i * 0.05, lon: 24.0 + i * 0.05, time: iso(NOW - 10 * 60000), airTemp: 5 + i, surfaceTemp: 4, roadCondition: ROAD[i], windSpeed: 3, windDir: 200, nightMin: 1, dayMax: 9 }));
 // Hourly LVĢMC history, pressure falling 0.6 hPa an hour: 1.8 hPa in 3 h
 const history = Array.from({ length: 48 }, (_, h) => ({ time: local(hourStart - (47 - h) * H) + ':00', airTemp: +(5 + Math.sin(h / 4)).toFixed(1), minTemp: 4, maxTemp: 6, windSpeed: 3, windDir: 180, humidity: 80, pressure: +(1040 - h * 0.6).toFixed(1) }));
 const lvgmc = Array.from({ length: 4 }, (_, i) => ({ id: 'G' + i, name: 'Stacija ' + i, lat: 56.95 + i * 0.1, lon: 24.1 + i * 0.1, history }));
@@ -280,6 +282,10 @@ test('station pressure with its 3 h tendency, and warning areas on the radar map
   }));
   assert.deepEqual({ warnButton: state.warnButton, areas: state.areas, presColumn: state.presColumn, presArrow: state.presArrow }, { warnButton: true, areas: 1, presColumn: true, presArrow: true });
   assert.match(state.presCell, /^1\d{3}[.,]\d$/, 'pressure in the table: ' + state.presCell);
+  // Road conditions in Latvian words, worst first when sorted, no English code left
+  const conds = await page.evaluate(() => [...document.querySelectorAll('#stBody .st-tag')].map(e => e.textContent));
+  for (const word of ['Sauss', 'Slapjš', 'Slidens', 'Sniegs uz ceļa', 'Apledojums/sniegs', 'Cits']) assert.ok(conds.includes(word), `"${word}" in ${conds}`);
+  assert.doesNotMatch(await page.evaluate(() => document.getElementById('stationTable').textContent), /slippery|snowOnTheRoad|somethingNew/);
   await shot('radar');
   // Pressure on the map, then the warnings layer off
   await page.click('#radarMetric [data-metric="pres"]');

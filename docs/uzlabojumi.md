@@ -141,6 +141,11 @@ pieprasījumu dienā, D1 5M nolasītu rindu dienā).
 - [x] Klimats: gads skaitās pilns tikai ar 31. decembri (līdz tam tas ir daļējs un nav ~0,3 °C par siltu).
 - [x] Kājenē "Modeļi" tulkots, kājenes saites pasvītrotas, tabulas ritināmas ar tastatūru.
 
+## 14. Ceļa stāvoklis latviski (2.2.3)
+
+- [x] Visas DATEX II ceļa stāvokļa vērtības latviski un angliski ("slippery" -> "Slidens"), nezināma vērtība -> "Cits".
+- [x] "Tagad" bloka ceļu rindā skaitās arī slidens ceļš, sniegs un šķīdonis.
+
 ## Vēlāk
 
 - EUMETNET OPERA radars (CC BY 4.0, 1 km / 5 min). Dati nāk kā faili, nevis kartes

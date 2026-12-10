@@ -183,6 +183,53 @@ function pressureTendency(samples,atMs){
   return {p:cur.p,change,key:size<0.1?'steady':(change>0?'rise':'fall')+step};
 }
 
+// ─── ROAD CONDITION (LVC, DATEX II weatherRelatedRoadConditionType) ──────────
+// Every value of the DATEX II 3.x list plus the ones LVC adds (frost, iceOrSnowOnRoad,
+// wetAndDirty): [i18n key 'road.<key>', tone for the tag (dry|wet|bad), severity for
+// sorting (0 dry .. 5 worst), slippery for drivers (counts in the Today road line)].
+// A value not in the list shows as "Cits"/"Other", never as the raw English code.
+const ROAD_COND={
+  dry:['dry','dry',0,0],
+  moist:['moist','wet',1,0],
+  notDry:['notdry','wet',1,0],
+  wet:['wet','wet',2,0],
+  roadSurfaceMelting:['melting','wet',2,0],
+  wetAndDirty:['wetdirty','wet',3,0],
+  surfaceWater:['water','wet',3,0],
+  streamingWater:['streaming','wet',3,0],
+  normalWinterConditionsForPedestrians:['winterped','wet',1,0],
+  snowOnPavement:['snowped','bad',3,0],
+  freezingPavements:['freezeped','bad',3,0],
+  wetIcyPavement:['icyped','bad',3,0],
+  slushOnRoad:['slush','bad',4,1],
+  slushStrings:['slushruts','bad',4,1],
+  frost:['frost','bad',4,1],
+  rime:['rime','bad',4,1],
+  slippery:['slippery','bad',4,1],
+  freezingOfWetRoads:['freezewet','bad',4,1],
+  snow:['snow','bad',4,1],
+  freshSnow:['freshsnow','bad',4,1],
+  snowOnTheRoad:['snowroad','bad',4,1],
+  looseSnow:['loosesnow','bad',4,1],
+  packedSnow:['packedsnow','bad',4,1],
+  iceOrSnowOnRoad:['ice','bad',5,1],
+  ice:['iceonly','bad',5,1],
+  glaze:['glaze','bad',5,1],
+  icyPatches:['icypatches','bad',5,1],
+  iceWithWheelBarTracks:['iceruts','bad',5,1],
+  wetAndIcyRoad:['weticy','bad',5,1],
+  iceBuildUp:['icebuild','bad',5,1],
+  blackIce:['blackice','bad',5,1],
+  freezingRain:['freezerain','bad',5,1],
+  deepSnow:['deepsnow','bad',5,1],
+  snowDrifts:['drifts','bad',5,1],
+  other:['other','dry',0.5,0],
+};
+function roadCond(c){
+  const r=c==null||c===''?null:(Object.prototype.hasOwnProperty.call(ROAD_COND,c)?ROAD_COND[c]:ROAD_COND.other);
+  return r&&{key:'road.'+r[0],tone:r[1],severity:r[2],slippery:!!r[3]};
+}
+
 if(typeof module!=='undefined'&&module.exports){
-  module.exports={tempCls,wKey,compassIndex,haversineKm,moonPhaseFrac,stripeColor,processClimate,sameLoc,_avg,median,tempColor,synopticPeriods,periodExtreme,latestExtreme,pressureTendency,coarseCoord};
+  module.exports={tempCls,wKey,compassIndex,haversineKm,moonPhaseFrac,stripeColor,processClimate,sameLoc,_avg,median,tempColor,synopticPeriods,periodExtreme,latestExtreme,pressureTendency,coarseCoord,ROAD_COND,roadCond};
 }

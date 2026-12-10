@@ -3,12 +3,13 @@
 // output is a plain object that js/today.js turns into one line of text. Also
 // require()-able from Node for unit tests (see test/road-ice.test.js).
 
-const RI_ICE_COND=new Set(['frost','iceOrSnowOnRoad']);
 const RI_ICE_T=0;     // surface at or below this: ice
 const RI_NEAR_T=1;    // surface at or below this: close to freezing
 const RI_COND_T=3;    // a frost/ice report on a surface warmer than this is left out as implausible
 
 const riHaversine=typeof haversineKm==='function'?haversineKm:require('./pure.js').haversineKm;
+// Slippery for drivers by the reported condition (frost, ice, snow, slush, "slippery"...)
+const riSlippery=c=>!!(typeof roadCond==='function'?roadCond:require('./pure.js').roadCond)(c)?.slippery;
 const riNum=v=>v==null||v===''||!Number.isFinite(+v)?null:+v;
 
 // Same parser as the station table (map-utils.js loads later in the browser, so look it up on use)
@@ -33,7 +34,7 @@ function roadIceSummary(stations,lat,lon,{nowMs=Date.now(),maxKm=35,maxAgeMin=90
     if(!Number.isFinite(age)||age>maxAgeMin||age<-15)continue;
     const dist=riHaversine(lat,lon,la,lo);
     if(dist>maxKm)continue;
-    const frozen=surf!=null&&surf<=RI_ICE_T,frost=!frozen&&RI_ICE_COND.has(cond)&&(surf==null||surf<=RI_COND_T);
+    const frozen=surf!=null&&surf<=RI_ICE_T,frost=!frozen&&riSlippery(cond)&&(surf==null||surf<=RI_COND_T);
     fresh.push({name:String(s.name||s.id||'-'),surf,dist,frost,ice:frost||frozen});
   }
   const ice=fresh.filter(s=>s.ice).length;

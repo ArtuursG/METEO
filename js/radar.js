@@ -14,10 +14,8 @@ const STATION_LAG=45*60*1000;        // a station this far behind its network is
 const STATION_ROWS=10;
 const LATVIA_BOUNDS=[[55.65,20.9],[58.1,28.25]];
 
-const ROAD_COND_KEY={dry:'road.dry',wet:'road.wet',moist:'road.moist',frost:'road.frost',iceOrSnowOnRoad:'road.ice',wetAndDirty:'road.wetdirty'};
-const ROAD_COND_TONE={dry:'dry',moist:'wet',wet:'wet',wetAndDirty:'wet',frost:'bad',iceOrSnowOnRoad:'bad'};
-const ROAD_SEVERITY={dry:0,moist:1,wet:2,wetAndDirty:3,frost:4,iceOrSnowOnRoad:5};
-const roadCondLabel=c=>c?(ROAD_COND_KEY[c]?t(ROAD_COND_KEY[c]):String(c)):'-';
+// Road condition words, tag colour and order come from roadCond() in pure.js
+const roadCondLabel=c=>{const r=roadCond(c);return r?t(r.key):'-';};
 const NETWORK_NAME={lvc:'LVC',lvgmc:'LVĢMC'};
 
 let _rMap=null;
@@ -899,7 +897,7 @@ const ST_COLUMNS=[
   {key:'hum',label:'st.col_hum',title:'st.col_hum_title',by:'st.by_hum',dir:-1,get:r=>r.humidity,num:true},
   // Sea-level pressure with its 3 h tendency: only while the list has stations that measure it
   {key:'pres',label:'st.col_pres',title:'st.col_pres_title',by:'st.by_pres',dir:-1,get:r=>r.pressure,num:true},
-  {key:'cond',label:'st.col_cond',title:'st.col_cond_title',by:'st.by_cond',dir:-1,get:r=>r.cond==null?null:(ROAD_SEVERITY[r.cond]??.5)},
+  {key:'cond',label:'st.col_cond',title:'st.col_cond_title',by:'st.by_cond',dir:-1,get:r=>r.cond==null?null:roadCond(r.cond).severity},
   {key:'range',label:'st.col_range',title:'st.col_range_title',sortable:false},
 ];
 const SORT_ARROW='<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 2.5 8.5 7.5h-7z" fill="currentColor"/></svg>';
@@ -1090,7 +1088,7 @@ function stationTableRow(r,scale,maxPrecip){
   if(r.precip==null)precip.append(muted('-'));
   else if(r.precip<=0)precip.append(muted(fmtNum(0,0)));
   else{const bar=radarNode('i','st-precip-bar');bar.style.width=Math.max(3,Math.round(36*Math.min(1,r.precip/maxPrecip)))+'px';precip.append(bar,fmtNum(r.precip,1));}
-  const cond=r.cond?radarNode('span','st-tag is-'+(ROAD_COND_TONE[r.cond]||'dry'),roadCondLabel(r.cond)):muted('-');
+  const cond=r.cond?radarNode('span','st-tag is-'+roadCond(r.cond).tone,roadCondLabel(r.cond)):muted('-');
   tr.append(
     td('st-c-name',stationNameCell(r)),
     td('st-c-num',r.dist==null?'-':fmtNum(r.dist,r.dist<100?1:0)+' km'),
@@ -1148,7 +1146,7 @@ function stationListItem(r){
   if(r.snow>0)parts.push(t('st.snow_short',{v:fmtNum(r.snow,r.snow<10?1:0)}));
   if(r.net==='lvc'){
     if(r.surfaceTemp!=null)parts.push(t('st.road_short',{v:fmtTemp(r.surfaceTemp,1)}));
-    if(r.cond){const c=radarNode('span',ROAD_COND_TONE[r.cond]==='bad'?'st-ice':null,roadCondLabel(r.cond));parts.push(c);}
+    if(r.cond){const c=radarNode('span',roadCond(r.cond).tone==='bad'?'st-ice':null,roadCondLabel(r.cond));parts.push(c);}
   }else if(r.windSpeed!=null)parts.push(t('st.wind_short',{v:fmtNum(r.windSpeed,1)}));
   if(stationIsStale(r)){const s=radarNode('span','st-stale',Number.isFinite(r.time)?fmtAge(r.time):t('st.no_time'));s.title=t('st.stale_title');parts.push(s);}
   parts.forEach((p,i)=>{if(i)meta.append(' · ');meta.append(p);});
