@@ -1,12 +1,12 @@
 // ─── CLOUD MAP ──────────────────────────────────────────────────────────────
 // Two views, each loaded only when asked for: observed infrared satellite imagery
-// (EUMETSAT) and the DWD ICON cloud-cover forecast (Open-Meteo map layer). The time
+// (EUMETSAT) and the ECMWF IFS cloud-cover forecast (Open-Meteo map layer). The time
 // scrubber is the shared timeline from timeline.js, drawn over the bottom of the map.
 // buildSatFrames is require()'d by test/cloud-map.test.js, so DOM code stays guarded.
 
 const CLOUD_OM_LIB_URL='https://cdn.jsdelivr.net/npm/@openmeteo/weather-map-layer@0.1.0/dist/index.js';
 const CLOUD_OM_LIB_SRI='sha512-u+hvuEI1AnNAjhc/gSY6An2l87uDMkk2NiUxeHr7ARj3dEoxHGNqB5Za4m4hshlinJVk8PQKGIwXQXTtbY2hGg==';
-const CLOUD_OM_META_URL='https://openmeteo.s3.amazonaws.com/data_spatial/dwd_icon/latest.json';
+const CLOUD_OM_META_URL='https://openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs025/latest.json';
 const SAT_WMS_URL='https://view.eumetsat.int/geoserver/wms';
 const SAT_LAYER='msg_fes:ir108',SAT_STEP_MIN=15,SAT_PAST_COUNT=8;
 
@@ -52,6 +52,7 @@ async function cloudFrames(mode){
       fetch(CLOUD_OM_META_URL,{signal:AbortSignal.timeout(15000)}).then(r=>{if(!r.ok)throw new Error('Forecast metadata unavailable');return r.json();}),
       loadScriptOnce(CLOUD_OM_LIB_URL,CLOUD_OM_LIB_SRI),
     ]);
+    if(meta.completed===false||!meta.variables?.includes('cloud_cover'))throw new Error('No cloud cover');
     frames=(meta.valid_times||[])
       .map((time,modelIdx)=>({time:typeof time==='number'?new Date(time*1000).toISOString():time,kind:'model',modelIdx}))
       .filter(f=>Date.parse(f.time)>=Date.now()-3600000&&Date.parse(f.time)<=Date.now()+7*86400000);
@@ -63,7 +64,7 @@ async function cloudFrames(mode){
 
 function cloudLayer(frame){
   if(frame.kind==='sat')return L.tileLayer.wms(SAT_WMS_URL,{layers:SAT_LAYER,format:'image/png',version:'1.1.1',transparent:true,crs:L.CRS.EPSG4326,time:frame.time,opacity:.72,attribution:'© EUMETSAT · IR 10.8 μm'});
-  return _cloudAdapter.createTileLayer('om://'+CLOUD_OM_META_URL+'?time_step=valid_times_'+frame.modelIdx+'&variable=cloud_cover',{opacity:.65,attribution:'Open-Meteo / DWD ICON'});
+  return _cloudAdapter.createTileLayer('om://'+CLOUD_OM_META_URL+'?time_step=valid_times_'+frame.modelIdx+'&variable=cloud_cover',{opacity:.65,attribution:'Open-Meteo / ECMWF IFS'});
 }
 
 // The previous image stays until the new one has loaded, so scrubbing does not blank the map

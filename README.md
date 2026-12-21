@@ -19,7 +19,7 @@ Free meteorological forecast site displaying **14 leading global weather models*
 - **Observations on the temperature chart** - near Latvia, the nearest LVĢMC station's hourly readings (within 25 km) over the past 12 hours appear as points against the models for the same hours, with a line at the current hour
 - **Wind speed** - 10m wind speed with gusts as a dashed line in each model's colour, multi-model comparison; toggle between **m/s and km/h** (default m/s)
 - **Model runs** - the run each model's data comes from (for example "aprēķins 9. okt. 00 UTC") is shown in the model picker, on the model chips and in the Modeļi list, worked out from the Open-Meteo run times in the worker's live answer
-- **Cloud cover** - hourly cloud cover (%) for the next 5 days; one model at a time (the three recommended as buttons, every other model with data at the place under "Citi"), colour-coded bars (clear -> overcast). Below the chart, an on-demand **cloud map** combining real satellite imagery with a model forecast in one sat24-style timeline: the past ~2 h are actual [EUMETSAT](https://www.eumetsat.int) satellite frames (free, no key), the future (up to 5 days, hourly then 3-hourly) is gridded DWD ICON cloud cover via [Open-Meteo's weather-map-layer](https://github.com/open-meteo/weather-map-layer) - the same model compared elsewhere on the site. One slider/play control spans both; satellite frames are dark at night (visible-light channel, no infrared fallback yet). No API key, no background preloading - the map, its ~2.9 MB rendering library and the satellite tiles only load after "Show cloud map" is pressed
+- **Cloud cover** shows the hourly forecast for each model and an on-demand map. Choose the most recent EUMETSAT infrared satellite images or ECMWF IFS cloud forecasts. The map loads the [Open-Meteo weather map layer](https://github.com/open-meteo/weather-map-layer) only when requested.
 - **UV index** - hourly UV index starting from the current hour, next 5 days; colour-coded bars (Low -> Extreme); ECMWF IFS primary, GFS fallback
 - **Crosshair** - vertical dashed line follows the cursor across all charts for precise value reading
 
@@ -28,6 +28,8 @@ Free meteorological forecast site displaying **14 leading global weather models*
 - Any of the 14 models: the three recommended as buttons, the rest under "Citi". The choice is remembered
 
 ### Today (Šodien tab and the block above the tabs)
+- The next precipitation window covers up to 36 hours. The percentage is the mean share of models predicting at least 0.2 mm in wet hours. The end stays open at the forecast boundary.
+- Personal alerts appear on the page for the next 24 hours. Preferences stay in local storage. Temperature and gust thresholds use model medians, thunderstorms require one third of available weather codes, and ice risk includes recent LVC road reports. Official warnings remain separate.
 - Current conditions in one block: temperature, weather, feels like, wind with direction and gusts, today's min..max, today's precipitation and humidity, with the source model and data age
 - Slippery roads: one line reports nearby LVC road weather stations with a surface at or below 0° (or frost, ice or snow reported), or close to 0°, with the coldest station. It follows every station refresh and opens the station table
 - Forecast changes: the browser keeps a few snapshots of the all-model forecast per place and one line tells what changed for today, tomorrow and the day after since the previous visit (at least 3 hours earlier): warmer or cooler by 2° or more, rain or snow appearing or disappearing, clearly more or less precipitation
@@ -64,6 +66,10 @@ Free meteorological forecast site displaying **14 leading global weather models*
 - On phones the table becomes a card list
 
 ### Model accuracy (Modeļi tab)
+- **Earlier forecasts** use the [Previous Runs API](https://open-meteo.com/en/docs/previous-runs-api) at a nearby station within 50 km. Compare 7, 30 or 90 full UTC days at 24, 48 or 72 hours of lead time. A model needs observations and forecast values for at least half the hours. Requests run only after selecting Compare. Weekly results are reused in memory.
+- The optional temperature line uses each lead's inverse MAE with a floor of 0.5 °C. Each hour requires three current models or more. Weights are recalculated over available models for that hour. Switching locations clears the selection.
+- The model list shows download time, model run when known, and whether newer data are available. The client also supports older worker snapshots with the previous AIFS key and missing GEM metadata.
+- **Recent analysis** covers the latest 48 hours.
 - Select individual models directly in the comparison table; station observations remain visible
 
 - Ranks the 14 models by how close their recent temperature has been to the **nearest LVĢMC station's** measured air temperature over the past 48 h
@@ -85,7 +91,7 @@ Free meteorological forecast site displaying **14 leading global weather models*
 - Environmental layers load only when the relevant view is opened; the compact local-warning banner also loads the shared warning snapshot on location selection. Concurrent identical requests share a promise; failures have a 60-second cooldown. Persistent cache holds at most 12 entries.
 - The warning, hydrology, Kp and marine snapshots are built by the LVC worker's cron (every 15 minutes), independent of visitor count, and stored as ready JSON in D1: warnings every 15 minutes, Kp and hydrology every 30, marine every 4 hours, at most one large file per run. The page reads them with `?data=warnings|hydro|aurora|marine-wave|marine-temperature|marine-current` (one D1 row per request, 60 s cache). The UI displays snapshot and observation times and flags stale snapshots. This is not a real-time alert service.
 - `?data=home` returns in one answer what the page needs right away: both station networks, the warnings and the Open-Meteo model run times, plus the time of the worker's next cron run. The page asks again 90 s after that run (backing off while a run is late), so an open page makes one worker request per 15 minutes and new readings show up within about two minutes.
-- A failed source keeps its last successful snapshot with the original time. GitHub Pages only publishes code changes; there is no scheduled deployment.
+- A failed source keeps its last successful snapshot with the original time. If no marine values cover the next 48 hours, a single [Open-Meteo Marine](https://open-meteo.com/en/docs/marine-weather-api) request supplies three layers for eight offshore points. The map identifies the fallback and shows the original retrieval time.
 - Public Open-Meteo endpoints are for non-commercial use within their free limits. Source attribution is shown in each view.
 
 ### City search
@@ -174,6 +180,8 @@ js/                                   - all application logic, plain sequential 
   locations.js  - city search, theme, saved/recent places, share, geolocation
   forecast-summary.js - model consensus for the Today view (pure, tested)
   today.js      - Today view: agreement, nearest station, road and forecast change lines, hourly strip, daily list
+  outlook.js    - next precipitation window and personal alerts
+  history.js    - historical forecast verification and weighted temperature line
   road-ice.js   - slippery road summary from the LVC stations (pure, tested)
   forecast-change.js - forecast snapshots and what changed since the previous visit (pure, tested)
   model-skill.js - recent model accuracy against the nearest LVĢMC station, shared by the chart and the Modeļi view
@@ -183,6 +191,8 @@ js/                                   - all application logic, plain sequential 
   app.js        - tab switching, language re-render (relangUI), init
   stacija.js / stacija-lvgmc.js - the two standalone station detail pages (own scripts)
 
+data/observations.json                - compact LVĢMC station archive
+scripts/observations.py               - refresh that archive with Python 3
 vendor/                               - Chart.js, Leaflet and the font, unchanged from their npm packages (vendor/README.md)
 test/*.test.js                        - node:test unit tests (npm test)
 test/browser/smoke.js                 - the whole site in headless Chromium (npm run test:browser)
@@ -202,6 +212,14 @@ cloudflare-worker/
 
 ### Key implementation details
 
+#### Observation archive
+
+Run `python3 scripts/observations.py` from the repository root to regenerate `data/observations.json` from [LVĢMC hourly observations](https://data.gov.lv/dati/dataset/hidrometeorologiskie-noverojumi/resource/339f73e4-20cf-4cea-be65-dcfd4b3b742c) (CC0). Values are tenths of a degree Celsius from midnight UTC on the start date, with null for missing hours. The script validates daily coverage before replacing the file.
+
+Pages refreshes the archive in its build artifact at 03:17 UTC every day on the default branch. A failed scheduled build leaves the last deployment online. A code release can use the bundled archive. A branch preview uses the committed dates. The page labels old results and disables weighting when the archive end is three days old.
+
+#### Live data
+
 - **Forecast requests** (`js/forecast-sync.js`, `js/data.js`) - Open-Meteo counts a request as variables × models × days / (10 × 14) calls against a per-address limit (600 a minute, 10,000 a day), and an office shares one address. So the forecast is saved per place and model (localStorage, prefix `wx8_`, 6 places):
   - all 14 models once per place and local day, in one request (`models=` comma-separated; variables come back suffixed per model, a model outside its area is left out);
   - after that only the models Open-Meteo has a newer run of, 10 minutes after the run became available (run times from the worker's `?data=home`, Open-Meteo metadata that does not count against the limit); a model whose run time is unknown, or any model outside Europe, every 30 minutes as before;
@@ -209,8 +227,8 @@ cloudflare-worker/
   The rest of the app sees the same `S.data` shape as before. A page open all day makes about 300 weighted calls instead of about 1,900, and a new place costs about 27 instead of 40, wind gusts and snowfall included. When the network fails, the saved forecast stands in if the page heard from Open-Meteo within 3 hours; failed requests back off 1, 2, 4... up to 15 minutes.
 - **UV index** - hourly `uv_index` variable requested for all models; ECMWF IFS is the primary source, GFS is the fallback. Models that return an array of nulls (unsupported variable) are skipped - a plain array existence check is insufficient.
 - **Cloud cover** - hourly `cloud_cover` variable, shown for 5 days. Colour-coded bars: sky blue (clear) -> dark slate (overcast).
-- **Cloud map** (`js/cloud-map.js`) - lazy: pressing "Show cloud map" fetches the DWD ICON grid metadata (`.../data_spatial/dwd_icon/latest.json`, gives the `valid_times` forecast frame list) in parallel with the SRI-pinned `@openmeteo/weather-map-layer` CDN script. The combined timeline is `[...satellite frames, ...model frames]`, one array of `{time, kind}` walked by a single slider - same shape as the radar frames, and played by the same timeline component.
-  - **Satellite (past)** - [EUMETSAT EUMETView WMS](https://view.eumetsat.int/geoserver/wms), layer `msg_fes:vis006` (visible-light channel), no API key. 8 frames at its native 15-minute step (~2 h), computed client-side (`Date.now()` floored to the grid, one step of safety margin) rather than queried - the server's `nearestValue=1` WMS time dimension snaps to the closest actual scene regardless. `L.tileLayer.wms(...,{crs:L.CRS.EPSG4326,time})`: the layer only serves EPSG:4326, Leaflet reprojects per tile automatically.
+- **Cloud map** (`js/cloud-map.js`) fetches [ECMWF IFS grid metadata](https://openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs025/latest.json) in parallel with the integrity-pinned map library. It checks for cloud cover and uses the available forecast timestamps.
+  - [EUMETSAT WMS](https://view.eumetsat.int/geoserver/wms) supplies the eight most recent infrared frames in the `msg_fes:ir108` layer at 15-minute intervals.
   - **Model (future)** - `om://.../latest.json?time_step=valid_times_N&variable=cloud_cover`, one tile layer per forecast hour.
   - Every frame is a **freshly built tile layer swapped in** (`layer.addTo(map)` then remove the previous one) rather than mutated in place - neither the WMS layer nor the om adapter's tile layer exposes a `setUrl`-equivalent, same constraint the radar frame-swap already works around.
   - Base map is Esri Gray Canvas, matching the rest of the site (not the CARTO basemap from the library's own examples, which now requires an API key). Closing the tab pauses playback but keeps the built map/library/frames cached for an instant reopen.

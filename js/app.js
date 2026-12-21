@@ -32,7 +32,7 @@ function switchTab(tab){
   else if(typeof stopRadarPlayback==='function')stopRadarPlayback();
   if(tab==='environment')initEnvironment();
   if(tab==='climate')initClimate();
-  if(tab==='about')initVerification();
+  if(tab==='about'){syncHistory();buildModelInfo();initVerification();}
   if(tab==='cloud')refreshCloudMap();
   else if(typeof stopCloudPlayback==='function')stopCloudPlayback();
 }
@@ -133,6 +133,7 @@ function relangUI(){
   renderFavBtn();
   renderNav();
   buildToggles();
+  syncHistory();
   buildModelInfo();
   if(Object.keys(S.data).length){
     updateMetrics();
@@ -180,7 +181,14 @@ function refreshForecast(){
   if(document.hidden||!S.dataTs||document.body.classList.contains('busy'))return;
   if(forecastDue(S.lat,S.lon))loadAll({quiet:true});
 }
-setInterval(()=>{renderDataAge();refreshForecast();},60*1000);
+setInterval(()=>{
+  renderDataAge();refreshForecast();
+  if(!document.hidden){buildModelInfo();renderPersonalAlerts();}
+},60*1000);
+$('modelAgeNote').onclick=()=>{
+  openTab('about');
+  $('modelInfoList').scrollIntoView({block:'start'});
+};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){renderDataAge();refreshForecast();}});
 
 // Header buttons and the service worker are set up here, not in the HTML: the

@@ -60,6 +60,10 @@ function stripeColor(z){
 
 const _avg=a=>a.reduce((s,v)=>s+v,0)/a.length;
 
+// Use a single leap-year calendar so 1 March is always day 61, including
+// years with no 29 February. UTC avoids a fractional day during summer time.
+const climateDay=date=>(Date.parse('2000-'+date.slice(5,10)+'T00:00Z')-Date.UTC(2000,0,0))/864e5;
+
 // Reduce daily-mean temperature series to {annual, doyClim, centre, sd} for the Climate tab
 function processClimate(time,mean){
   const byYear={}, doySum=new Array(367).fill(0), doyCnt=new Array(367).fill(0);
@@ -72,8 +76,7 @@ function processClimate(time,mean){
     (byYear[y]=byYear[y]||[]).push(v);
     if(s.slice(5,10)==='12-31')ended.add(y);
     if(y>=1991&&y<=2020){
-      const d=new Date(s+'T00:00');
-      const doy=Math.floor((d-new Date(d.getFullYear(),0,0))/864e5);
+      const doy=climateDay(s);
       doySum[doy]+=v; doyCnt[doy]++;
     }
   }
@@ -231,5 +234,5 @@ function roadCond(c){
 }
 
 if(typeof module!=='undefined'&&module.exports){
-  module.exports={tempCls,wKey,compassIndex,haversineKm,moonPhaseFrac,stripeColor,processClimate,sameLoc,_avg,median,tempColor,synopticPeriods,periodExtreme,latestExtreme,pressureTendency,coarseCoord,ROAD_COND,roadCond};
+  module.exports={tempCls,wKey,compassIndex,haversineKm,moonPhaseFrac,stripeColor,climateDay,processClimate,sameLoc,_avg,median,tempColor,synopticPeriods,periodExtreme,latestExtreme,pressureTendency,coarseCoord,ROAD_COND,roadCond};
 }

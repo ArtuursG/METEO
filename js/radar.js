@@ -167,6 +167,7 @@ function ensureHome(){
       H.data=d;H.fetchedAt=now;H.error=false;H.fails=0;H.nextAt=homeNextAt(d,now,H.late);
       setNetwork('lvc',d.lvc);
       setNetwork('lvgmc',d.lvgmc);
+      if(d.runs?.models?.gem_seamless===null)refreshGemRun(d.runs);
     }catch(e){
       H.error=true;H.failedAt=Date.now();H.fails++;
       console.warn('[stations]',e?.message||e);
@@ -176,7 +177,7 @@ function ensureHome(){
     H.promise=ST.lvc.promise=ST.lvgmc.promise=null;
     try{renderLvcRows();renderLvgmcRows();}catch(e){console.warn('[stations] render',e);}
     // The now block follows every refresh (today.js, local-warnings.js)
-    for(const f of ['showRoad','renderNearestStation','refreshHomeWarnings','refreshTempObservations','buildModelInfo','renderRadarWarnings'])
+    for(const f of ['showRoad','renderPersonalAlerts','renderNearestStation','refreshHomeWarnings','refreshTempObservations','buildModelInfo','renderRadarWarnings'])
       if(typeof window[f]==='function')try{window[f]();}catch(e){console.warn('[stations]',f,e);}
     return H.data;
   })();
@@ -187,14 +188,26 @@ function setNetwork(net,part){
   const list=part&&part.ok!==false&&Array.isArray(part.stations)?part.stations:null;
   const st=ST[net];
   if(list){
-    if(net==='lvc'){_lvcStations=list;_lvcUpdated=Date.parse(part.updated)||0;}else _lvgmcStations=list;
+    if(net==='lvc'){_lvcStations=list;_lvcUpdated=Date.parse(part.updated)||0;}else _lvgmcStations=list.map(s=>({...s,history:lvgmcHistory(s.history)}));
     st.fetchedAt=Date.now();st.error=false;
   }else{st.error=true;st.failedAt=Date.now();}
 }
 // Open-Meteo model run times from the same answer (unix seconds per model, null if unknown)
+// Older worker snapshots use the retired GEM domain and the pre-2025 AIFS key.
+async function refreshGemRun(runs){
+  try{
+    const meta=await environmentalData('gem15','https://api.open-meteo.com/data/cmc_gem_gdps_15km/static/meta.json',900000);
+    if(H.data?.runs!==runs||!Number.isFinite(meta.last_run_availability_time))return;
+    if(Math.abs(Date.now()-meta.last_run_availability_time*1000)>86400000)return;
+    runs.models.gem_seamless=meta.last_run_availability_time;
+    (runs.inits??={}).gem_seamless=meta.last_run_initialisation_time;
+    buildModelInfo();
+  }catch{} // Normal time-based refresh still applies when metadata is unavailable.
+}
 function homeRuns(){
   const r=H.data?.runs;
-  return r?.ok&&r.models?{models:r.models,inits:r.inits||{},checkedAt:Date.parse(H.data.updated||r.fetchedAt)}:null;
+  const aliases=o=>({...o,ecmwf_aifs025_single:o?.ecmwf_aifs025_single??o?.ecmwf_aifs025});
+  return r?.ok&&r.models?{models:aliases(r.models),inits:aliases(r.inits),checkedAt:Date.parse(r.fetchedAt||H.data.updated)}:null;
 }
 function ensureStations(){return ensureHome().then(()=>{});}
 // Night minimum and day maximum periods (pure.js synopticPeriods): the ones the worker used for

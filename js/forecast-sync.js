@@ -90,6 +90,20 @@ function mergeModels(cache,raw,ids,at,runs=null){
   return next;
 }
 
+// A successful download can still predate the latest run. Do not mark an
+// unverified model as current solely because another model just refreshed.
+function modelFreshness(entry,id,runs,now=Date.now()){
+  if(!Number.isFinite(entry?.at))return 'missing';
+  const age=now-entry.at;
+  if(age<0||age>=FS_MODEL_MAX_AGE)return 'old';
+  const available=runs?.models?.[id];
+  if(!Number.isFinite(available)||!(now-runs.checkedAt<FS_RUNS_MAX_AGE))
+    return age>=FS_FALLBACK_EVERY?'unchecked':'downloaded';
+  const ready=available*1000+FS_RUN_SETTLE;
+  if(entry.at<ready)return now>=ready?'newer':'pending';
+  return 'current';
+}
+
 // "Now" answer (ECMWF current values, sunrise and sunset) into the saved copy
 function mergeNow(cache,raw,at){
   const d=raw?.daily;
@@ -152,4 +166,4 @@ function forecastTs(cache){
   return times.length?Math.max(...times):0;
 }
 
-if(typeof module!=='undefined')module.exports={forecastPlan,fsRunOf,mergeModels,mergeNow,forecastData,forecastTs,emptyForecast,fsDailyMax,fsDailySum,fsLocalDay,fsInEurope,FS_NOW_EVERY,FS_FALLBACK_EVERY,FS_RUN_SETTLE,FS_RUNS_MAX_AGE,FS_ABSENT_RECHECK};
+if(typeof module!=='undefined')module.exports={modelFreshness,forecastPlan,fsRunOf,mergeModels,mergeNow,forecastData,forecastTs,emptyForecast,fsDailyMax,fsDailySum,fsLocalDay,fsInEurope,FS_NOW_EVERY,FS_FALLBACK_EVERY,FS_RUN_SETTLE,FS_RUNS_MAX_AGE,FS_ABSENT_RECHECK};

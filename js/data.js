@@ -106,10 +106,10 @@ function updateMetrics(){
 const FC_URL='https://api.open-meteo.com/v1/forecast';
 const FC_NOW='temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_direction_10m,weather_code,precipitation,wind_gusts_10m,snowfall';
 // Gusts and snowfall only hourly: their daily maximum and sum are worked out from them (forecast-sync.js)
-const FC_HOURLY='temperature_2m,precipitation,snowfall,precipitation_probability,wind_speed_10m,wind_gusts_10m,cloud_cover,uv_index';
+const FC_HOURLY='temperature_2m,precipitation,snowfall,precipitation_probability,wind_speed_10m,wind_gusts_10m,cloud_cover,uv_index,weather_code';
 const FC_DAILY='temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,relative_humidity_2m_mean,weather_code,cloud_cover_mean';
 // The prefix changes with the requested variables, so a saved copy always has all of them
-const FC_PFX='wx10_',FC_PLACES=FC_PFX+'places',FC_KEEP_PLACES=6;
+const FC_PFX='wx11_',FC_PLACES=FC_PFX+'places',FC_KEEP_PLACES=6;
 const fcKey=(lat,lon)=>`${FC_PFX}${lat.toFixed(3)}_${lon.toFixed(3)}`;
 const fcModelIds=()=>MODELS.map(m=>m.id);
 let _fc={key:null,cache:null},_fcFails=0,_fcFailedAt=0;
@@ -242,6 +242,7 @@ async function loadAll({quiet=false}={}){
   S.data=fresh;
   S.dataTs=fetched.ts;
   S.dataKey=fetched.key;
+  if(typeof syncHistory==='function')syncHistory();
   // The place's time zone: its wall-clock times convert to UTC with it (chart-time.js)
   if(fetched.tz)PLACE_ZONE=fetched.tz;
   updateMetrics();

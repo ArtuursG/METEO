@@ -8,7 +8,7 @@
 const SKILL_KM=50;              // the station has to be this close to the place
 const SKILL_MIN=6;              // fewest overlapping hours for a score
 const SKILL_TTL=6*3600*1000;
-const SKILL_PFX='skill1_';
+const SKILL_PFX='skill2_';
 const SKILL_AREA={s:55.5,n:58.2,w:20.8,e:28.3}; // Latvia with its border strip
 
 const skNum=v=>v==null||v===''||!Number.isFinite(+v)?null:+v;
@@ -22,7 +22,7 @@ const skillInArea=(lat,lon)=>lat>=SKILL_AREA.s&&lat<=SKILL_AREA.n&&lon>=SKILL_AR
 function rigaHourKey(ms){return new Date(ms+skRigaOffset(ms)).toISOString().slice(0,13);}
 
 // LVĢMC history -> {'YYYY-MM-DDTHH': airTemp}, Riga wall clock, full-hour readings only.
-// The worker sends wall-clock times without an offset; a time with an offset is converted.
+// LVĢMC times have been marked UTC on ingestion. Legacy wall-clock fixtures are also accepted.
 function skillObs(history){
   const out={};
   for(const h of history||[]){

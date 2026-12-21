@@ -67,7 +67,7 @@ function envChart(id,labels,datasets,unit='',{type='line',legend=true,yMax}={}){
 }
 async function initEnvironment(){
  environmentLabels();const id=++environmentRequest,kind=environmentKind,lat=S.lat,lon=S.lon;
- const renderKey=[kind,kind==='marine'?marineParameter:'',lat.toFixed(2),lon.toFixed(2),LANG,document.documentElement.getAttribute('data-theme')].join('_');
+ const renderKey=[kind,kind==='marine'?marineParameter:'',lat.toFixed(2),lon.toFixed(2),LANG,TIME_UTC,document.documentElement.getAttribute('data-theme')].join('_');
  if(environmentRenderedKey?.key===renderKey&&Date.now()-environmentRenderedKey.time<300000){environmentMap?.invalidateSize();return;}
  environmentRenderedKey=null;
  if(environmentMap){environmentMap.remove();environmentMap=null;}
@@ -80,7 +80,7 @@ async function initEnvironment(){
    const p=new URLSearchParams({latitude:x,longitude:y,hourly:'european_aqi,pm2_5,pm10,ozone,birch_pollen,alder_pollen,grass_pollen,mugwort_pollen',forecast_days:4,timeformat:'unixtime',timezone:'UTC'});
    data=await environmentalData('air_'+x+'_'+y,'https://air-quality-api.open-meteo.com/v1/air-quality?'+p,3600000);
   }else if(kind==='marine'){
-   try{data=await publicData('marine-'+marineParameter,'marine-'+marineParameter,3600000);}catch{data=null;}
+   data=await loadMarine(marineParameter);
   }else if(kind==='warnings')data=await liveWarnings();
   else data=await publicData(kind,kind,kind==='hydro'?1800000:600000);
   if(id!==environmentRequest||lat!==S.lat||lon!==S.lon||kind!==environmentKind)return;
@@ -88,7 +88,11 @@ async function initEnvironment(){
   if(kind==='air')renderAir(data);
   if(kind==='marine')renderMarine(data);
   if(kind==='warnings')renderWarnings(data);
-  if(kind==='hydro')renderHydro(data,lat,lon);
+  if(kind==='hydro'){
+   for(const station of data.stations)for(const series of Object.values(station.series))
+    for(const point of series)point[0]=lvgmcUTC(point[0]);
+   renderHydro(data,lat,lon);
+  }
   if(kind==='aurora')renderAurora(data);
   environmentRenderedKey={key:renderKey,time:Date.now()};
  }catch{

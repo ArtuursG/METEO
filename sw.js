@@ -20,6 +20,8 @@ const SHELL = [
   './js/data.js',
   './js/locations.js',
   './js/radar.js',
+  './js/outlook.js',
+  './js/history.js',
   './js/app.js',
   './js/data-cache.js',
   './js/environment.js',
@@ -62,6 +64,9 @@ self.addEventListener('fetch', e => {
   const url = e.request.url;
   // Let provider embeds and cross-origin resources use their native loading flow.
   if(e.request.destination==='iframe'||new URL(url).origin!==self.location.origin)return;
+
+  // The hourly observation archive is refreshed independently of the shell.
+  if(new URL(url).pathname.endsWith('/data/observations.json'))return;
 
   // Bypass cache entirely for API calls
   if (url.includes('api.open-meteo.com') ||

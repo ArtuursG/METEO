@@ -5,7 +5,7 @@
 // dash: Chart.js borderDash pattern (empty = solid line)
 const MODELS = [
   { id:'ecmwf_ifs025',              name:'ECMWF IFS', org:'ECMWF',               res:'9km',   days:10, color:'#2a78d6', dash:[] },
-  { id:'ecmwf_aifs025',            name:'ECMWF AIFS', org:'ECMWF (AI)',           res:'25km',  days:10, color:'#29b6f6', dash:[] },
+  { id:'ecmwf_aifs025_single',     name:'ECMWF AIFS', org:'ECMWF (AI)',           res:'25km',  days:10, color:'#29b6f6', dash:[] },
   { id:'gfs_seamless',              name:'GFS', org:'NOAA (USA)',           res:'13km',  days:16, color:'#1baf7a', dash:[6,3] },
   { id:'icon_seamless',             name:'ICON (global)', org:'Deutscher Wetterdienst (DWD)',        res:'11km',  days:7,  color:'#eda100', dash:[4,2] },
   { id:'icon_eu',                   name:'ICON-EU', org:'Deutscher Wetterdienst (DWD)',        res:'7km',   days:5,  color:'#eb6834', dash:[2,2] },

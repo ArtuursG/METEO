@@ -275,6 +275,7 @@ function renderToday(){
   let s=null;
   try{s=forecastSummary(S.data,{current:(S.data['ecmwf_ifs025']||Object.values(S.data)[0])?.current});}catch(e){console.warn('[today] summary',e);}
   renderAgreement(s);
+  renderOutlook(s);
   renderHours();
   renderDays();
   renderNearestStation();

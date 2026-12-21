@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Keep location, current conditions, UV, cloud map and daily values in sync across city changes, partial requests and midnight.
+- Add a precipitation window, personal alerts on the page, model freshness and optional temperature weighting from 7, 30 or 90 days of verified forecasts.
+- Align LVĢMC observations with UTC, use active AIFS and GEM sources and restore the cloud forecast map with ECMWF IFS. Fall back to labelled Open-Meteo Marine data when LVĢMC series expire.
+- Align climate normals by calendar date and ignore late climate responses for an earlier location.
+
 ## v2.2.3 - 2026-12-10
 
 - Road condition in Latvian for every value LVC sends. It showed the raw code ("slippery") for anything other than the six values known before; now all DATEX II road condition values have words in both languages ("Slidens", "Sniegs uz ceļa", "Melnais ledus", "Šķīdonis"...), with a colour and an order in the station table. A value that is not on the list shows as "Cits", never as an English code.

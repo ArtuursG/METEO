@@ -52,7 +52,7 @@ const hourStart = Math.floor(NOW / H) * H;
 const ROAD = ['dry', 'wet', 'slippery', 'snowOnTheRoad', 'iceOrSnowOnRoad', 'somethingNew'];
 const lvc = Array.from({ length: 6 }, (_, i) => ({ id: 'L' + i, name: 'A' + i + ' Stacija', lat: 56.9 + i * 0.05, lon: 24.0 + i * 0.05, time: iso(NOW - 10 * 60000), airTemp: 5 + i, surfaceTemp: 4, roadCondition: ROAD[i], windSpeed: 3, windDir: 200, nightMin: 1, dayMax: 9 }));
 // Hourly LVĢMC history, pressure falling 0.6 hPa an hour: 1.8 hPa in 3 h
-const history = Array.from({ length: 48 }, (_, h) => ({ time: local(hourStart - (47 - h) * H) + ':00', airTemp: +(5 + Math.sin(h / 4)).toFixed(1), minTemp: 4, maxTemp: 6, windSpeed: 3, windDir: 180, humidity: 80, pressure: +(1040 - h * 0.6).toFixed(1) }));
+const history = Array.from({ length: 48 }, (_, h) => ({ time: iso(hourStart - (47 - h) * H).slice(0, 19), airTemp: +(5 + Math.sin(h / 4)).toFixed(1), minTemp: 4, maxTemp: 6, windSpeed: 3, windDir: 180, humidity: 80, pressure: +(1040 - h * 0.6).toFixed(1) }));
 const lvgmc = Array.from({ length: 4 }, (_, i) => ({ id: 'G' + i, name: 'Stacija ' + i, lat: 56.95 + i * 0.1, lon: 24.1 + i * 0.1, history }));
 const ring = [[56.7, 23.6], [57.3, 23.6], [57.3, 24.8], [56.7, 24.8], [56.7, 23.6]];
 const warnings = { fetchedAt: iso(NOW), ok: true, alerts: [{ identifier: 'w1', areaDesc: 'Riga', event: 'Yellow Wind Warning', severity: 'Moderate', onset: iso(NOW - H), expires: iso(NOW + 9 * H), polygons: [ring] }] };
@@ -327,7 +327,7 @@ test('with no network the page opens from the saved copy and shows the last fore
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
   // Two hours pass: the saved forecast is due for a refresh, which now fails
   await page.evaluate(() => {
-    for (const key of Object.keys(localStorage).filter(k => k.startsWith('wx10_'))) {
+    for (const key of Object.keys(localStorage).filter(k => k.startsWith('wx11_'))) {
       const c = JSON.parse(localStorage.getItem(key));
       if (!c || !c.models) continue;
       for (const m of Object.values(c.models)) m.at -= 2 * 3600000;
@@ -403,5 +403,87 @@ test('offline at local midnight uses the new forecast day and drops yesterday’
   assert.equal(await page.textContent('#curTemp'), '-');
   assert.match(await page.textContent('#tBody tr:first-child'), /20°/);
   assert.deepEqual(seen.errors, []);
+  await ctx.close();
+});
+
+test('previous runs load on demand, switch leads locally, and never weight a different city', async () => {
+  const { ctx, page, seen, collect } = await profile({ width: 390 });
+  const start = iso(NOW - 90 * 24 * H).slice(0, 10);
+  let queries = 0;
+  await page.route('**/data/observations.json', route => route.fulfill({
+    json: { start, days: 90, stations: { G0: Array(2160).fill(50) } }
+  }));
+  await page.route('https://previous-runs-api.open-meteo.com/**', route => {
+    queries++;
+    const q = new URL(route.request().url()).searchParams;
+    const time = Array.from({ length: 168 }, (_, i) => iso(Date.parse(q.get('start_date')) + i * H).slice(0, 16));
+    const hourly = { time };
+    q.get('models').split(',').forEach(id => {
+      for (const lead of [1, 2, 3]) hourly['temperature_2m_previous_day' + lead + '_' + id] = time.map(() => 5 + lead);
+    });
+    return route.fulfill({ json: { hourly, utc_offset_seconds: 0 }, headers: { 'access-control-allow-origin': '*' } });
+  });
+  await page.goto(base + HOME);
+  await forecastReady(page);
+  await page.evaluate(() => switchTab('about'));
+  assert.equal(queries, 0);
+  await page.click('#historyRun');
+  await page.waitForSelector('#historyBody tr');
+  assert.match(await page.innerText('#historyBody tr:first-child'), /1,00 °C/);
+  await page.selectOption('#historyLead', '3');
+  assert.match(await page.innerText('#historyBody tr:first-child'), /3,00 °C/);
+  await page.selectOption('#historyDays', '30');
+  await page.click('#historyRun');
+  await page.waitForSelector('#historyTable');
+  assert.equal(queries, 5);
+  assert.match(await page.innerText('#historyBody tr:first-child'), /720/);
+  await page.check('#historyWeight');
+  await page.click('#historyChart');
+  assert.ok(await page.isVisible('#tempWeighted'));
+  await page.evaluate(() => selectCity({ latitude: 56.51, longitude: 21.01, name: 'Liepāja' }));
+  assert.ok(await page.isHidden('#tempWeighted'));
+  assert.equal(await page.isChecked('#historyWeight'), false);
+  await collect();
+  assert.deepEqual([...seen.csp, ...seen.errors], []);
+  await ctx.close();
+});
+
+test('alert preferences persist, and expired marine feeds use one shared, labelled backup', async () => {
+  const { ctx, page, seen, collect } = await profile({ width: 390 });
+  const headers = { 'access-control-allow-origin': '*' };
+  let queries = 0;
+  await page.route('**/?data=marine-*', route => route.fulfill({ headers, json: {
+    points: [{ lat: 57, lon: 24, series: [[iso(NOW - 72 * H), 3]] }]
+  } }));
+  await page.route('https://marine-api.open-meteo.com/**', route => {
+    queries++;
+    const time = [NOW, NOW + H].map(ms => Math.floor(ms / 1000));
+    return route.fulfill({ headers, json: [{
+      latitude: 57, longitude: 24,
+      hourly_units: { wave_height: 'm', sea_surface_temperature: '°C', ocean_current_velocity: 'm/s' },
+      hourly: { time, wave_height: [1, 2], sea_surface_temperature: [7, 8], ocean_current_velocity: [0.2, 0.3] }
+    }] });
+  });
+  await page.goto(base + HOME);
+  await forecastReady(page);
+  await page.click('#alertPrefs summary');
+  await page.check('[name=wind]');
+  await page.selectOption('[name=gust]', '25');
+  await page.reload();
+  await forecastReady(page);
+  assert.equal(await page.isChecked('[name=wind]'), true);
+  assert.equal(await page.inputValue('[name=gust]'), '25');
+  assert.ok(await page.isVisible('#personalAlerts'));
+  await page.evaluate(() => { switchTab('environment'); document.querySelector('[data-env=marine]').click(); });
+  await page.waitForSelector('.marine-value');
+  assert.match(await page.innerText('#environmentContent'), /Open-Meteo Marine/);
+  await page.locator('#environmentContent .env-nav').first().locator('button').nth(1).click();
+  await page.waitForFunction(() => document.getElementById('marineChart') && marineParameter === 'temperature');
+  await page.locator('#environmentContent .env-nav').first().locator('button').nth(2).click();
+  await page.waitForFunction(() => document.getElementById('marineChart') && marineParameter === 'current');
+  assert.match(await page.innerText('#environmentContent'), /m\/s/);
+  assert.equal(queries, 1);
+  await collect();
+  assert.deepEqual([...seen.csp, ...seen.errors], []);
   await ctx.close();
 });

@@ -84,9 +84,11 @@ function hourlyConsensus(data,{nowMs=Date.now(),hours=50}={}){
   const look=models.map(([id,m])=>({id,h:m.hourly,at:fsAligner(time,m.hourly.time)}));
   const rows=[];
   for(let i=start;i<Math.min(time.length,start+hours);i++){
-    const temps=[],precs=[],clouds=[],probs=[],shares=[],wetTemps=[],snows=[];let wetN=0;
+    const gusts=[],codes=[],temps=[],precs=[],clouds=[],probs=[],shares=[],wetTemps=[],snows=[];let wetN=0;
     for(const {h,at} of look){
       const j=at(i);if(j<0)continue;
+      const gust=fsNum(h.wind_gusts_10m?.[j]);if(gust!=null)gusts.push(gust);
+      const code=fsNum(h.weather_code?.[j]);if(code!=null)codes.push(code);
       const tv=fsNum(h.temperature_2m?.[j]);if(tv!=null)temps.push(tv);
       const sv=fsNum(h.snowfall?.[j]);if(sv!=null)snows.push(sv);
       const pv=fsNum(h.precipitation?.[j]);if(pv!=null){precs.push(pv);if(pv>=FS_WET_MM){wetN++;shares.push(fsSnowShare(pv,sv,tv));if(tv!=null)wetTemps.push(tv);}}
@@ -100,6 +102,7 @@ function hourlyConsensus(data,{nowMs=Date.now(),hours=50}={}){
       time:time[i], n:temps.length,
       t:fsMedian(temps), spread:fsTrimmedRange(temps),
       p, wet:precs.length?wetN/precs.length:null, pn:precs.length,
+      gust:fsMedian(gusts),thunder:codes.length?codes.filter(c=>[95,96,99].includes(c)).length/codes.length:null,
       cloud:fsMedian(clouds), prob:fsMedian(probs),
       kind:p!=null&&p>=FS_WET_MM&&shares.length?fsKindOfShare(fsMedian(shares),fsMedian(wetTemps)):null,
       snow:fsMedian(snows),
@@ -115,7 +118,7 @@ function hourSlots(rows){
   for(let k=0;k+1<rows.length;k++){
     const a=rows[k],b=rows[k+1];
     out.push({time:a.time,end:b.time,n:a.n,t:a.t,spread:a.spread,cloud:a.cloud??b.cloud,
-      p:b.p,wet:b.wet,pn:b.pn,prob:b.prob,kind:b.kind,snow:b.snow});
+      gust:b.gust,thunder:b.thunder,p:b.p,wet:b.wet,pn:b.pn,prob:b.prob,kind:b.kind,snow:b.snow});
   }
   return out;
 }
@@ -307,7 +310,7 @@ function forecastSummary(data,{nowMs=Date.now(),current=null,horizon=36}={}){
   const agreement=hc.models<2?null:{level:name[Math.max(tempLevel,rainLevel)],tempLevel:name[tempLevel],
     rainLevel:name[rainLevel],tempSpread,rainModels,rainOf,models:hc.models};
 
-  return {ok:true,models:hc.models,todayKey,now,windows,first,next,maxShare,clears,
+  return {ok:true,models:hc.models,todayKey,now,windows,first,next,maxShare,clears,near,
     today,tomorrow,deltaMax,trend,phase:dayAhead?'day':'night',restMax:restToday.length?Math.max(...restToday):null,nightMin,
     agreement};
 }
@@ -349,17 +352,24 @@ function nearestStationReading(stations,lat,lon,{nowMs=Date.now(),maxKm=25,maxAg
 // Hourly air temperature of the nearest station for the temperature chart, keyed by local
 // wall-clock hour like the forecast ("2026-10-09T11:00"). A station whose newest reading is
 // older than maxAgeH is left out.
-function stationHourly(stations,lat,lon,{nowMs=Date.now(),maxKm=25,maxAgeH=6}={}){
+function stationHourly(stations,lat,lon,{nowMs=Date.now(),maxKm=25,maxAgeH=6,offsetSec}={}){
+  const key=h=>{
+    const time=String(h.time),ms=stationTimeMs(time);
+    if(!Number.isFinite(ms)||!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(time))return time.slice(0,16);
+    const offset=Number.isFinite(offsetSec)?offsetSec*1000:
+      (typeof rigaOffsetMs==='function'?rigaOffsetMs:require('./map-utils.js').rigaOffsetMs)(ms);
+    return new Date(ms+offset).toISOString().slice(0,16);
+  };
   let best=null;
   for(const s of stations||[]){
     if(!s||!Number.isFinite(+s.lat)||!Number.isFinite(+s.lon)||!Array.isArray(s.history))continue;
     const pts=s.history.filter(h=>h&&h.time&&fsNum(h.airTemp)!=null);
     if(!pts.length)continue;
     const age=(nowMs-stationTimeMs(pts[pts.length-1].time))/3600000;
-    if(!Number.isFinite(age)||age>maxAgeH)continue;
+    if(!Number.isFinite(age)||age<-.25||age>maxAgeH)continue;
     const dist=fsHaversine(lat,lon,+s.lat,+s.lon);
     if(dist>maxKm||(best&&dist>=best.dist))continue;
-    best={id:s.id,name:s.name,dist,last:pts[pts.length-1].time,values:new Map(pts.map(h=>[String(h.time).slice(0,16),+h.airTemp]))};
+    best={id:s.id,name:s.name,dist,last:pts[pts.length-1].time,values:new Map(pts.map(h=>[key(h),+h.airTemp]))};
   }
   return best;
 }

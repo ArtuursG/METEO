@@ -1,7 +1,8 @@
 // ─── CLIMATE & MODEL VERIFICATION ───────────────────────────────────────────
 
 // ─── CLIMATE (ERA5 via Open-Meteo Archive) ───────────────────────────────────
-const CLIM_PFX='clim3_'; // 3: a year is complete only with its 31 December (2.2.2)
+const CLIM_PFX='clim4_'; // match month and day across leap years and time zones
+let climateRequest=0;
 let _climKey=null;   // coord key of the currently rendered climate view
 // stripeColor, processClimate live in pure.js
 
@@ -33,7 +34,8 @@ async function fetchClimate(key){
 
 async function initClimate(){
   const key=`${S.lat.toFixed(2)}_${S.lon.toFixed(2)}`;
-  if(_climKey===key)return;
+  const request=++climateRequest;
+  if(_climKey===key){$('loadClim').style.display='none';$('climContent').hidden=false;$('climErr').hidden=true;return;}
   $('loadClim').style.display='flex';
   $('climContent').hidden=true;
   $('climErr').hidden=true;
@@ -41,11 +43,13 @@ async function initClimate(){
   let d;
   try{ d=await fetchClimate(key); }
   catch(e){
+    if(request!==climateRequest)return;
     console.warn('[climate]',e);
     $('loadClim').style.display='none';
     $('climErr').hidden=false;
     return;
   }
+  if(request!==climateRequest)return;
   renderClimate(d);
   _climKey=key;
   $('loadClim').style.display='none';
@@ -55,9 +59,10 @@ async function initClimate(){
 function renderClimate(d){
   // Today's anomaly: forecast daily mean (max+min)/2 vs the day-of-year normal
   const fc=S.data['ecmwf_ifs025']||Object.values(S.data)[0];
-  const tmax=fc?.daily?.temperature_2m_max?.[0], tmin=fc?.daily?.temperature_2m_min?.[0];
-  const now=new Date();
-  const doy=Math.floor((now-new Date(now.getFullYear(),0,0))/864e5);
+  const day=fsLocalDay(Date.now(),fc?.utcOffset);
+  const i=fc?.daily?.time?.indexOf(day);
+  const tmax=fc?.daily?.temperature_2m_max?.[i], tmin=fc?.daily?.temperature_2m_min?.[i];
+  const doy=climateDay(day);
   const normal=d.doyClim[doy];
   if(tmax!=null&&tmin!=null&&normal!=null){
     const today=(tmax+tmin)/2, anom=today-normal;

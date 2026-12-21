@@ -59,7 +59,7 @@ function badgePriorities(items,{selectedId=null,extremes='both'}={}){
 }
 
 // ─── STATION TIME ───────────────────────────────────────────────────────────
-// LVC sends ISO times with an offset; LVĢMC sends Riga wall-clock time without one.
+// Offset-bearing timestamps are absolute. Unmarked legacy local times use Riga.
 // Riga: UTC+2, UTC+3 from the last Sunday of March to the last Sunday of October (01:00 UTC).
 function rigaOffsetMs(utcMs){
   const y=new Date(utcMs).getUTCFullYear();
@@ -192,6 +192,15 @@ function addMapFullscreen(map,target){
 // Re-translates every full-screen button (language switch)
 function relabelMapFullscreen(){_fullscreenButtons.forEach(fn=>fn());}
 
+// LVĢMC CSV timestamps are UTC, though the worker transmits them without a suffix.
+// LVC road times use their own convention and must not go through this conversion.
+function lvgmcUTC(value){
+  return /^\d{4}-\d\d-\d\d[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?$/.test(value)?value.replace(' ','T')+'Z':value;
+}
+function lvgmcHistory(rows){
+  return Array.isArray(rows)?rows.map(r=>({...r,time:lvgmcUTC(r?.time)})):[];
+}
+
 if(typeof module!=='undefined'&&module.exports){
-  module.exports={timelineTickIndexes,declutterBadges,badgePriorities,parseStationTime,rigaOffsetMs,foldText,tempTrend,prevReading};
+  module.exports={lvgmcUTC,lvgmcHistory,timelineTickIndexes,declutterBadges,badgePriorities,parseStationTime,rigaOffsetMs,foldText,tempTrend,prevReading};
 }

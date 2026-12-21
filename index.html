@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- Only the sources the site uses. The inline theme script in <head> is allowed by its hash:
      change it and the sha256 must change too (README, "Content-Security-Policy"). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NMToPVl2H05XbiBnEXoxHfszFLMIZiv9i+dJRKh3ImI=' https://cdn.jsdelivr.net/npm/@openmeteo/ 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://*.rainviewer.com https://server.arcgisonline.com https://*.tile.openstreetmap.org https://*.tile.opentopomap.org https://view.eumetsat.int; connect-src 'self' data: https://api.open-meteo.com https://air-quality-api.open-meteo.com https://archive-api.open-meteo.com https://geocoding-api.open-meteo.com https://nominatim.openstreetmap.org https://lvc-meteo-proxy.jkedainis.workers.dev https://api.rainviewer.com https://openmeteo.s3.amazonaws.com https://view.eumetsat.int; frame-src https://embed.windy.com https://embed.ventusky.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NMToPVl2H05XbiBnEXoxHfszFLMIZiv9i+dJRKh3ImI=' https://cdn.jsdelivr.net/npm/@openmeteo/ 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://*.rainviewer.com https://server.arcgisonline.com https://*.tile.openstreetmap.org https://*.tile.opentopomap.org https://view.eumetsat.int; connect-src 'self' data: https://api.open-meteo.com https://marine-api.open-meteo.com https://previous-runs-api.open-meteo.com https://air-quality-api.open-meteo.com https://archive-api.open-meteo.com https://geocoding-api.open-meteo.com https://nominatim.openstreetmap.org https://lvc-meteo-proxy.jkedainis.workers.dev https://api.rainviewer.com https://openmeteo.s3.amazonaws.com https://view.eumetsat.int; frame-src https://embed.windy.com https://embed.ventusky.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <!-- Other servers (map tiles, data, embeds) learn only the site address, never the place in the link -->
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>prognoze.lv - 14 laika prognožu modeļu salīdzinājums</title>
@@ -116,7 +116,20 @@
     <div id="tab-today" class="on">
       <div class="card">
         <div class="card-hd"><span class="card-title" data-i18n="today.hours">Nākamās stundas</span><span class="card-meta" data-i18n="today.hours_meta">visu modeļu mediāna</span></div>
+        <button type="button" class="mt" id="modelAgeNote" hidden></button>
+        <p id="rainOutlook" class="outlook" hidden></p>
         <div class="hours" id="todayHours" role="list" tabindex="0" data-i18n-aria="today.hours"></div>
+        <div id="personalAlerts" class="personal-alerts" role="status" hidden></div>
+        <details class="alert-prefs" id="alertPrefs">
+          <summary data-i18n="alert.title">Mani brīdinājumi</summary>
+          <div class="alert-settings">
+            <div><label><input type="checkbox" name="frost"><span data-i18n="alert.frost">Sals</span> ≤ </label><select name="cold" data-i18n-aria="alert.cold"></select></div>
+            <div><label><input type="checkbox" name="wind"><span data-i18n="alert.wind">Vēja brāzmas</span> ≥ </label><select name="gust" data-i18n-aria="alert.gust"></select></div>
+            <label><input type="checkbox" name="storm"><span data-i18n="alert.storm">Pērkona negaiss</span></label>
+            <label><input type="checkbox" name="ice"><span data-i18n="alert.ice">Apledojuma risks</span></label>
+          </div>
+          <p class="clim-note" data-i18n="alert.note"></p>
+        </details>
       </div>
       <div class="card">
         <div class="card-hd"><span class="card-title" data-i18n="today.days">Pa dienām</span><span class="card-meta" id="todayDaysMeta"></span></div>
@@ -136,6 +149,7 @@
         <div class="mp" id="tempPicker"></div>
         <div class="cw cw-tall"><div class="loading" id="loadT"><div class="spinner"></div><span data-i18n="metric.loading">Ielādē...</span></div><canvas id="cT" role="img" data-i18n-aria="chart.aria_temp" aria-label="Temperatūras prognoze ar modeļu izkliedes joslu" style="display:none"></canvas></div>
         <p class="ch-obs" id="tempObs" hidden></p>
+        <p class="clim-note weight-note" id="tempWeighted" hidden></p>
         <p class="ch-skill" id="tempSkill" hidden></p>
         <div class="ch-foot"><span class="card-meta" id="lastUpdate"></span></div>
       </div>
@@ -305,6 +319,33 @@
     </div>
 
     <div id="tab-about">
+      <section class="card" aria-labelledby="historyTitle">
+        <h2 class="card-title" id="historyTitle" data-i18n="history.title"></h2>
+        <p class="clim-note" data-i18n="history.note"></p>
+        <div class="skill-controls">
+          <label><span data-i18n="history.period"></span>
+            <select id="historyDays"><option>7</option><option>30</option><option>90</option></select>
+          </label>
+          <label><span data-i18n="history.lead"></span>
+            <select id="historyLead"><option value="1">24 h</option><option value="2">48 h</option><option value="3">72 h</option></select>
+          </label>
+          <button type="button" class="mt" id="historyRun" data-i18n="history.run"></button>
+        </div>
+        <p class="clim-note" id="historyStatus" role="status"></p>
+        <div class="tw" tabindex="0" role="region" aria-labelledby="historyTitle" id="historyTable" hidden>
+          <table>
+            <thead><tr><th data-i18n="th.model"></th><th>MAE</th><th data-i18n="th.bias"></th><th data-i18n="history.hours"></th></tr></thead>
+            <tbody id="historyBody"></tbody>
+          </table>
+        </div>
+        <div id="historyWeights" hidden>
+          <div class="skill-controls">
+            <label><input id="historyWeight" type="checkbox"><span data-i18n="history.weight"></span></label>
+            <button type="button" class="mt" id="historyChart" data-i18n="history.chart"></button>
+          </div>
+          <p class="clim-note" data-i18n="history.explain"></p>
+        </div>
+      </section>
       <div class="card">
         <div class="card-hd">
           <span class="card-title" data-i18n="card.verif_title">Modeļu precizitāte pēdējās 48 h</span>
@@ -373,6 +414,8 @@
 <script src="js/environment.js?v=57" defer></script>
 <script src="js/local-warnings.js?v=57" defer></script>
 <script src="js/wind-map.js?v=57" defer></script>
+<script src="js/outlook.js?v=57" defer></script>
+<script src="js/history.js?v=57" defer></script>
 <script src="js/app.js?v=57" defer></script>
 </body>
 </html>

@@ -2,6 +2,38 @@
 let marineParameter='wave',marineHours=168,marineSelected=null;
 const marineMeta={wave:{unit:'m',max:3},temperature:{unit:'°C',max:25},current:{unit:'m/s',max:1}};
 const marineName=key=>t('env.m_'+key);
+const marineFields={wave:'wave_height',temperature:'sea_surface_temperature',current:'ocean_current_velocity'};
+function marineUsable(data,now=Date.now()){
+ const start=Math.floor(now/3600000)*3600000;
+ return data?.points?.some(p=>p.series?.some(([time,v])=>{
+  const ms=Date.parse(time);
+  return Number.isFinite(v)&&ms>=start&&ms<start+48*3600000;
+ }))||false;
+}
+function marineGrid({data,saved},kind){
+ const key=marineFields[kind],points=[];
+ for(const row of data){
+  const h=row.hourly;
+  if(!Array.isArray(h?.time)||row.hourly_units?.[key]!==marineMeta[kind].unit)continue;
+  const series=h.time.map((t,i)=>[new Date(t*1000).toISOString(),h[key]?.[i]??null]);
+  points.push({lat:row.latitude,lon:row.longitude,series});
+ }
+ return {points,fetchedAt:new Date(saved).toISOString(),source:'open-meteo'};
+}
+async function loadMarine(kind){
+ let primary=null;
+ try{primary=await publicData('marine-'+kind,'marine-'+kind,3600000);}catch{}
+ if(marineUsable(primary))return primary;
+ // One request covers all layers. Keep the actual fetch time even on cache hits.
+ const url='https://marine-api.open-meteo.com/v1/marine?latitude=56.5,57,57.5,57.8,57.5,57.3,57.1,57.8&longitude=20.7,20.9,21.1,22.2,23.5,24,23.5,24&hourly='+Object.values(marineFields).join(',')+'&forecast_days=9&timeformat=unixtime&wind_speed_unit=ms';
+ try{
+  const fallback=marineGrid(await environmentalData('marine-grid',url,3600000,true),kind);
+  if(marineUsable(fallback))return fallback;
+ }catch{}
+ return primary;
+}
+if(typeof module!=='undefined')module.exports={marineUsable,marineGrid};
+
 function renderMarine(data){
  const c=$('environmentContent'),meta=marineMeta[marineParameter],name=marineName(marineParameter);
  envHead(t('env.marine_title'),null,data?.points?.length?data:null,18*3600000);
@@ -11,6 +43,7 @@ function renderMarine(data){
   b.onclick=()=>{marineParameter=key;initEnvironment();};tabs.append(b);
  }c.append(tabs);
  if(!data?.points?.length){c.append(envNode('p',t('env.marine_none'),'env-warning'));const retry=envNode('button',t('env.retry'),'mt');retry.onclick=()=>{environmentRenderedKey=null;initEnvironment();};c.append(retry);return;}
+ if(data.source==='open-meteo')c.append(envNode('p',t('env.marine_backup'),'env-note'));
  c.append(envNode('p',t('env.marine_intro'),'env-note'));
  const start=Math.floor(Date.now()/3600000)*3600000,end=start+marineHours*3600000;
  const points=data.points.map(p=>({...p,series:p.series.filter(([t])=>Date.parse(t)>=start&&Date.parse(t)<end)})).filter(p=>p.series.some(([,v])=>v!=null));
@@ -45,12 +78,13 @@ function renderMarine(data){
  tl.el.classList.add('marine-tl');
  mapShell.append(tl.el);
  const syncHeight=()=>mapShell.style.setProperty('--tl-h',tl.el.offsetHeight+'px');
- if(typeof ResizeObserver==='function')new ResizeObserver(syncHeight).observe(tl.el);
+ const resize=typeof ResizeObserver==='function'?new ResizeObserver(syncHeight):null;
+ resize?.observe(tl.el);
  tl.setFrames(frameTimes,index);
  tl.setSide(t('env.marine_scale'));
  syncHeight();
- environmentMap.on('unload',()=>tl.pause());
- environmentMap.fitBounds(L.latLngBounds(points.map(p=>[p.lat,p.lon])),{paddingTopLeft:[28,28],paddingBottomRight:[28,28+tl.el.offsetHeight],maxZoom:8});
+ environmentMap.on('unload',()=>{resize?.disconnect();tl.pause();});
+ environmentMap.fitBounds(L.latLngBounds(points.map(p=>[p.lat,p.lon])),{animate:false,paddingTopLeft:[28,28],paddingBottomRight:[28,28+tl.el.offsetHeight],maxZoom:8});
  c.append(envNode('p',t('env.marine_dash'),'env-note'));
  const markers=points.map((p,i)=>{
   const label=envNode('span',null,'marine-value');
@@ -102,6 +136,6 @@ function renderMarine(data){
   environmentMap.panInside(markers[Number(pick.value)].marker.getLatLng(),{paddingTopLeft:[40,60],paddingBottomRight:[40,40+tl.el.offsetHeight]});
   drawChart();drawFrame();
  };
- c.append(envSource('LVĢMC / Copernicus Marine · CC0','https://data.gov.lv/dati/dataset/telpiskas-juras-prognozes'));
+ c.append(data.source==='open-meteo'?envSource('Open-Meteo Marine · CC BY 4.0','https://open-meteo.com/en/docs/marine-weather-api'):envSource('LVĢMC / Copernicus Marine · CC0','https://data.gov.lv/dati/dataset/telpiskas-juras-prognozes'));
  drawChart();drawFrame();
 }

@@ -12,12 +12,13 @@ const PICKER={
 };
 const _pickerOpen={};
 
+const savedModelId=id=>id==='ecmwf_aifs025'?'ecmwf_aifs025_single':id;
 function loadModelSet(key){
   const cfg=PICKER[key];
   try{
     const v=JSON.parse(localStorage.getItem(cfg.store)||'null');
     if(Array.isArray(v)){
-      const ok=v.filter(id=>MODELS.some(m=>m.id===id));
+      const ok=v.map(savedModelId).filter(id=>MODELS.some(m=>m.id===id));
       if(ok.length||!cfg.minOne)return new Set(ok);
     }
   }catch{}
@@ -28,7 +29,7 @@ for(const key of Object.keys(PICKER))S[key]=loadModelSet(key);
 // Single-model choices (cloud chart, daily table)
 const SINGLE_STORE={cloudModel:'cloud_model',tableModel:'table_model'};
 for(const [key,store] of Object.entries(SINGLE_STORE)){
-  try{const v=localStorage.getItem(store);if(MODELS.some(m=>m.id===v))S[key]=v;}catch{}
+  try{const v=savedModelId(localStorage.getItem(store));if(MODELS.some(m=>m.id===v))S[key]=v;}catch{}
 }
 S.showMedian=(()=>{try{return localStorage.getItem('show_median')!=='0';}catch{return true;}})();
 
@@ -191,8 +192,14 @@ const runText=id=>{const r=modelRun(id);return Number.isFinite(r)?t('models.run'
 function buildModelInfo(){
   const wrap=$('modelInfoList');
   wrap.innerHTML='';
+  const runs=fsInEurope(S.lat,S.lon)?homeRuns():null,now=Date.now();
+  const loaded=Object.keys(S.data).length;
+  let overdue=0;
   MODELS.forEach(m=>{
-    const run=runText(m.id);
+    const run=runText(m.id),entry=S.data[m.id];
+    const state=modelFreshness(entry,m.id,runs,now);
+    const late=['old','newer','unchecked'].includes(state);
+    if(late)overdue++;
     const div=document.createElement('div');
     div.style.cssText='display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:0.5px solid var(--b)';
     div.innerHTML=`
@@ -201,8 +208,17 @@ function buildModelInfo(){
         <div style="font-weight:500;font-size:13px">${m.name}</div>
         <div style="font-size:11px;color:var(--t3)">${m.org} · ${t('models.resolution')}: ${fmtRes(m.res)} · ${t('models.forecast')}: ${m.days} ${t('unit.days')}${run?' · '+run:''}</div>
       </div>`;
+    if(loaded){
+      const fetched=entry?t('fresh.at',{time:fmtClock(entry.at)}):'';
+      const status=envNode('div',[fetched,t('fresh.'+state)].filter(Boolean).join(' · '),'model-age');
+      if(late)status.classList.add('is-stale');
+      div.lastElementChild.append(status);
+    }
     wrap.appendChild(div);
   });
+  const note=$('modelAgeNote');
+  note.hidden=!overdue;
+  note.textContent=overdue?t('fresh.warn',{n:overdue}):'';
 }
 
 // ─── CROSSHAIR PLUGIN ────────────────────────────────────────────────────────
@@ -305,7 +321,7 @@ const TEMP_PAST_HOURS=12;
 // Nearest LVĢMC station's hourly readings (forecast-summary.js stationHourly), near Latvia only
 function tempObservations(){
   if(typeof nearLatvia!=='function'||!nearLatvia()||typeof _lvgmcStations==='undefined')return null;
-  return stationHourly(_lvgmcStations,S.lat,S.lon);
+  return stationHourly(_lvgmcStations,S.lat,S.lon,{offsetSec:Object.values(S.data)[0]?.utcOffset});
 }
 // The live answer refreshes the stations every 15 min: redraw only when the readings changed
 let _tempObsKey='';
@@ -368,7 +384,7 @@ function rebuildTempChart(){
   showChart('loadT','cT');
   if(S.charts.temp)S.charts.temp.destroy();
   S.charts.temp=new Chart($('cT'),{
-    type:'line',data:{labels,datasets:[...band,...lines,...med,...obs]},
+    type:'line',data:{labels,datasets:[...band,...lines,...med,...weightedLine(S.data),...obs]},
     options:{...chartDefaults,
       scales:{...chartDefaults.scales,
         y:{...chartDefaults.scales.y,ticks:{...chartDefaults.scales.y.ticks,callback:v=>v+'°'}}

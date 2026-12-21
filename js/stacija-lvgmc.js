@@ -264,7 +264,7 @@ async function fetchHistory(){
     if(!r.ok)throw new Error(r.status);
     const d=await r.json();
     const station=(d.stations||[]).find(s=>s.id===P.id);
-    P.hist=Array.isArray(station?.history)?station.history:[];
+    P.hist=lvgmcHistory(station?.history);
     P.status=P.hist.length?'ok':'empty';
   }catch(e){
     if(P.status!=='ok')P.status='error';
