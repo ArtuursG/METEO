@@ -8,7 +8,9 @@ function setup(){
  const pending=[],store=new Map();
  const localStorage={getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k),
   key:i=>[...store.keys()][i]??null,get length(){return store.size;}};
- const ctx=vm.createContext({console,AbortController,DOMException,URLSearchParams,Date,Number,Math,Set,Promise,JSON,
+ // Keep the test clock on the local date returned by the mock API.
+ class MockDate extends Date {static now(){return Date.parse('2026-09-13T12:00Z');}}
+ const ctx=vm.createContext({console,AbortController,DOMException,URLSearchParams,Date:MockDate,Number,Math,Set,Promise,JSON,
  localStorage,location:{search:''},history:{replaceState(){}},
  document:{getElementById:el,addEventListener(){},body:{classList:{add(){},remove(){}}}},
  t:x=>x,sameLoc:()=>false,clearTimeout,setTimeout,

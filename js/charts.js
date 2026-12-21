@@ -656,7 +656,10 @@ function buildUVChart(){
   const src=[S.data['ecmwf_ifs025'],S.data['gfs_seamless'],...Object.values(S.data)].find(hasUV);
   const meta=$('uvMeta');
   if(!src?.hourly?.time){
-    if(meta)meta.textContent='Nav datu';
+    if(S.charts.uv){S.charts.uv.destroy();S.charts.uv=null;}
+    $('cUV').style.display='none';
+    $('legUV')?.replaceChildren();
+    if(meta)meta.textContent=t('ch.no_data');
     $('loadUV').style.display='none';
     return;
   }

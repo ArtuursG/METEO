@@ -138,3 +138,15 @@ test('daily snowfall sum from the hourly snowfall, per local day',()=>{
   const hourly=['2026-11-09T00:00','2026-11-09T12:00','2026-11-10T00:00'];
   assert.deepEqual(F.fsDailySum(hourly,[0.4,1.1,null],['2026-11-09','2026-11-10']),[1.5,null]);
 });
+
+test('after midnight the saved sunrise still applies but yesterday’s current conditions do not',()=>{
+  const cache=cacheWith(NOW);
+  cache.time.daily.push('2026-10-10');
+  cache.now.time=cache.time.daily;
+  cache.now.sunrise=[DAY+'T07:31','2026-10-10T07:33'];
+  cache.now.current={temperature_2m:5};
+  assert.equal(F.forecastData(cache,IDS,DAY).ecmwf_ifs025.currentAt,NOW);
+  const model=F.forecastData(cache,IDS,'2026-10-10').ecmwf_ifs025;
+  assert.equal(model.current,undefined);
+  assert.equal(model.daily.sunrise[1],'2026-10-10T07:33');
+});

@@ -122,7 +122,7 @@ function fsDailySum(hourlyTime,values,dailyTime){
 
 // The saved copy as S.data, models in the given order. The "now" values and sunrise/sunset go
 // where the app has always read them: the first model's current block and daily arrays.
-function forecastData(cache,ids){
+function forecastData(cache,ids,today=cache?.day){
   const out={};
   if(!cache?.time)return out;
   for(const id of ids){
@@ -135,7 +135,10 @@ function forecastData(cache,ids){
   }
   const first=Object.values(out)[0],n=cache.now;
   if(first&&n&&n.day===cache.day){
-    first.current=n.current;
+    if(n.day===today){
+      first.current=n.current;
+      first.currentAt=n.at;
+    }
     if(fsSameTimes(n.time,cache.time.daily)){first.daily.sunrise=n.sunrise;first.daily.sunset=n.sunset;}
   }
   return out;

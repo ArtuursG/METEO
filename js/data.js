@@ -37,7 +37,9 @@ function renderDataAge(){
   const srcEl=$('metricsSrc');
   // The run of the model the now values come from, when it is known (charts.js modelRun)
   const run=_srcModel==='ECMWF IFS'&&typeof modelRun==='function'?fmtRunShort(modelRun('ecmwf_ifs025')):'';
-  if(srcEl)srcEl.textContent=t('today.src',{model:_srcModel+(run?' '+run:''),ago:relTime(S.dataTs)});
+  const model=S.data.ecmwf_ifs025||Object.values(S.data)[0];
+  const ts=model?.currentAt||model?.at||S.dataTs;
+  if(srcEl)srcEl.textContent=t('today.src',{model:_srcModel+(run?' '+run:''),ago:relTime(ts)});
   if($('lastUpdate'))$('lastUpdate').textContent=`${t('metric.updated_prefix')} ${relTime(S.dataTs)}`;
 }
 
@@ -60,20 +62,30 @@ function updateMetrics(){
     const gust=c.wind_gusts_10m!=null?`, ${t('metric.gust')} ${w(c.wind_gusts_10m)}`:'';
     $('windNow').innerHTML=`${w(c.wind_speed_10m)} ${S.windUnit} ${wDir(c.wind_direction_10m)}<small>${gust}</small>`;
     $('humNow').textContent=c.relative_humidity_2m!=null?`${r0(c.relative_humidity_2m)}%`:'-';
+  }else{
+    // A model forecast can succeed while the separate current request fails.
+    for(const id of ['curTemp','windNow','humNow'])$(id).textContent='-';
+    $('curDesc').textContent=t('today.no_current');
+    $('feelsLike').textContent='';
+    $('curIcon').replaceChildren();
+    $('curIcon').className='now-icon wi wi-none';
   }
+  // An offline copy can start yesterday. Match the place's day, not the first row.
   const d=ecmwf.daily;
-  if(d?.temperature_2m_max?.[0]!=null)$('todayMax').textContent=`${fmtTemp(d.temperature_2m_min?.[0])} … ${fmtTemp(d.temperature_2m_max[0])}`;
-  if(d?.precipitation_sum?.[0]!=null)$('precipNow').textContent=`${fmtNum(d.precipitation_sum[0],1)} mm`;
+  const i=d?.time?.indexOf(fsLocalDay(Date.now(),ecmwf.utcOffset))??-1;
+  $('todayMax').textContent=d?.temperature_2m_max?.[i]!=null
+    ?`${fmtTemp(d.temperature_2m_min?.[i])} … ${fmtTemp(d.temperature_2m_max[i])}`:'-';
+  $('precipNow').textContent=d?.precipitation_sum?.[i]!=null?`${fmtNum(d.precipitation_sum[i],1)} mm`:'-';
   const srcModel=S.data['ecmwf_ifs025']?'ECMWF IFS':(MODELS.find(m=>S.data[m.id]===ecmwf)?.name||'?');
   _srcModel=srcModel;
   renderDataAge();
   if(typeof renderToday==='function')renderToday();
-  // Sunrise/sunset times are in the daily[0] slot as ISO strings with local timezone offset
-  if(ecmwf.daily?.sunrise?.[0]&&ecmwf.daily?.sunset?.[0]){
+  const sunEl=$('heroSun');
+  if(sunEl)sunEl.replaceChildren();
+  if(d?.sunrise?.[i]&&d?.sunset?.[i]){
     // Wall-clock times of the place, or UTC (chart-time.js)
     const fmt=iso=>chartTimeLabel(iso,LOCALE)[1];
-    const rise=fmt(ecmwf.daily.sunrise[0]),set=fmt(ecmwf.daily.sunset[0]);
-    const sunEl=$('heroSun');
+    const rise=fmt(d.sunrise[i]),set=fmt(d.sunset[i]);
     const moon=moonPhaseInfo();
     if(sunEl)sunEl.innerHTML=
       `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="10" r="4"/><path d="M12 2v2M12 16v2M4.22 4.22l1.42 1.42M18.36 4.22l-1.42 1.42M2 10h2M20 10h2"/><path d="M5 19h14"/></svg>${rise}&nbsp;&nbsp;<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="10" r="4"/><path d="M12 2v2M12 16v2M4.22 4.22l1.42 1.42M18.36 4.22l-1.42 1.42M2 10h2M20 10h2"/><path d="M5 19h14"/><path d="M19 14l-7 5-7-5" stroke-width="1.5"/></svg>${set}<span class="hero-sun-sep">·</span><span class="hero-moon" title="${moon.name}">${moon.svg}</span><span class="hero-moon-name">${moon.name}</span>`;
@@ -176,12 +188,12 @@ async function syncForecast(lat,lon,signal,{force=false}={}){
   else if(jobs.length){_fcFails=0;_fcFailedAt=0;}
   const text=done.some(r=>r.status==='fulfilled')?saveForecast(key,entry.cache):JSON.stringify(entry.cache);
   const view=JSON.parse(text);
-  const data=forecastData(view,fcModelIds());
+  const data=forecastData(view,fcModelIds(),fsLocalDay(Date.now(),view.off));
   const ts=forecastTs(view);
   // No network: a saved forecast stands in for up to CACHE_KEEP (its age is shown)
   if(!Object.keys(data).length||(failed.length&&Date.now()-ts>CACHE_KEEP))throw failed[0]||new Error('No forecast');
   // stale: the network failed and this is the saved copy
-  return {key,data,ts,modelsChanged,tz:view.tz||null,stale:failed.length>0};
+  return {key,data,ts,modelsChanged,tz:view.tz||null,stale:failed.length>0,partial:failed.length>0&&failed.length<done.length};
 }
 
 // Loads the forecast (only what changed, see above) and redraws what depends on it
@@ -223,8 +235,10 @@ async function loadAll({quiet=false}={}){
     return false;
   }
 
-  // Same place and no model changed: only the "now" values moved, the charts stay as they are
-  const nowOnly=hadData&&S.dataKey===fetched.key&&!fetched.modelsChanged;
+  // The range moves at the local hour boundary even with the same model runs.
+  const hour=Math.floor((Date.now()+(Object.values(fresh)[0].utcOffset||0)*1000)/3600000);
+  const nowOnly=hadData&&S.dataKey===fetched.key&&!fetched.modelsChanged&&S.chartHour===hour;
+  S.chartHour=hour;
   S.data=fresh;
   S.dataTs=fetched.ts;
   S.dataKey=fetched.key;
@@ -232,7 +246,7 @@ async function loadAll({quiet=false}={}){
   if(fetched.tz)PLACE_ZONE=fetched.tz;
   updateMetrics();
   // The visitor opened or asked for this place and the network did not answer
-  if(fetched.stale&&!quiet)showToast(t('toast.saved_shown',{ago:relTime(fetched.ts)}),8000);
+  if(fetched.stale&&!quiet)showToast(t(fetched.partial?'toast.partial':'toast.saved_shown',{ago:relTime(fetched.ts)}),8000);
   if(nowOnly)return true;
   // Snapshots for the "forecast changed" line come only from models fresh from the API
   if(fetched.modelsChanged&&typeof saveForecastSnapshot==='function')saveForecastSnapshot(lat,lon);

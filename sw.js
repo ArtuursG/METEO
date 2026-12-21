@@ -1,9 +1,9 @@
-const CACHE = 'prognoze-v56';
+const CACHE = 'prognoze-v57';
 const SHELL = [
   './',
   './index.html',
   './style.css',
-  './style.css?v=56',
+  './style.css?v=57',
   './js/i18n.js',
   './js/pure.js',
   './js/chart-time.js',
@@ -42,7 +42,7 @@ const SHELL = [
   './vendor/fonts/plex-mono-latin-ext-400.woff2',
   './vendor/fonts/plex-mono-latin-ext-500.woff2',
   './vendor/fonts/plex-mono-latin-ext-600.woff2',
-].map(path=>path.startsWith('./js/')?path+'?v=56':path);
+].map(path=>path.startsWith('./js/')?path+'?v=57':path);
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)));

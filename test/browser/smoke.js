@@ -87,7 +87,7 @@ function answer(u) {
   if (h === 'api.rainviewer.com') { const t = Math.floor(NOW / 600000) * 600; return json({ version: '2.0', generated: t, host: 'https://tilecache.rainviewer.com', radar: { past: Array.from({ length: 4 }, (_, i) => ({ time: t - (3 - i) * 600, path: '/v2/radar/' + (t - (3 - i) * 600) })) } }); }
   if (h === 'openmeteo.s3.amazonaws.com') return json({ reference_time: iso(NOW - 3 * H), valid_times: Array.from({ length: 6 }, (_, i) => iso(NOW + i * H)), variables: ['cloud_cover'] });
   if (h === 'view.eumetsat.int') return q.get('request') === 'GetCapabilities'
-    ? { status: 200, contentType: 'text/xml', body: '<WMS_Capabilities><Layer><Name>msg_fes:ir108</Name><Dimension name="time">' + iso(NOW - H) + '/' + iso(NOW) + '/PT15M</Dimension></Layer></WMS_Capabilities>' }
+    ? { status: 200, contentType: 'text/xml', body: '<WMS_Capabilities><Layer><Name>msg_fes:ir108</Name><Dimension name="time" default="' + iso(NOW) + '">' + iso(NOW - H) + '/' + iso(NOW) + '/PT15M</Dimension></Layer></WMS_Capabilities>' }
     : { status: 200, contentType: 'image/png', body: PNG };
   if (h === 'embed.windy.com' || h === 'embed.ventusky.com') return { status: 200, contentType: 'text/html', body: '<!doctype html><title>map</title><p>embed</p>' };
   if (TILE_HOSTS.test(h)) return { status: 200, contentType: 'image/png', body: PNG };
@@ -349,6 +349,59 @@ test('with no network the page opens from the saved copy and shows the last fore
   await page.evaluate(() => switchTab('temp'));
   await page.waitForFunction(() => !!Chart.getChart('cT'));
   await shot('offline');
+  assert.deepEqual(seen.errors, []);
+  await ctx.close();
+});
+
+test('changing city clears unavailable conditions and UV and moves the open satellite map', async () => {
+  const { ctx, page, seen } = await profile({ width: 390 });
+  await page.goto(base + HOME);
+  await forecastReady(page);
+  await page.evaluate(() => { switchTab('cloud'); $('cloudMapToggle').click(); });
+  await page.waitForFunction(() => !!_cloudTileLayer);
+  assert.equal(await page.evaluate(() => !!S.charts.uv && $('curTemp').textContent === '5°'), true);
+  await page.route('https://api.open-meteo.com/**', route => {
+    const q = new URL(route.request().url()).searchParams;
+    const headers = { 'access-control-allow-origin': '*' };
+    if (q.has('current')) return route.fulfill({ status: 503, headers });
+    const data = forecast(q);
+    for (const k of Object.keys(data.hourly)) if (k.startsWith('uv_index')) data.hourly[k].fill(null);
+    return route.fulfill({ json: data, headers });
+  });
+  await page.evaluate(() => selectCity({ latitude: 56.51, longitude: 21.01, name: 'Liepāja' }));
+  assert.deepEqual(await page.evaluate(() => ['cityName', 'curTemp', 'windNow', 'humNow', 'heroSun']
+    .map(id => $(id).textContent)), ['Liepāja', '-', '-', '-', '']);
+  assert.equal(await page.evaluate(() => !S.charts.uv && $('cUV').style.display === 'none'), true);
+  await page.waitForFunction(() => _cloudMap.getCenter().distanceTo([S.lat, S.lon]) < 2000);
+  await page.unroute('https://api.open-meteo.com/**');
+  await page.evaluate(() => selectCity({ latitude: 56.95, longitude: 24.1, name: 'Rīga' }));
+  assert.equal(await page.evaluate(() => !!S.charts.uv && $('curTemp').textContent === '5°'), true);
+  assert.deepEqual(seen.errors, []);
+  await ctx.close();
+});
+
+test('offline at local midnight uses the new forecast day and drops yesterday’s current reading', async () => {
+  const { ctx, page, seen } = await profile();
+  const midnight = Date.parse(local(NOW).slice(0, 10) + 'T00:00Z') + 24 * H - RIGA_OFFSET;
+  await page.clock.setFixedTime(midnight - 10 * 60000);
+  await page.goto(base + HOME);
+  await forecastReady(page);
+  await page.evaluate(() => {
+    const d = _fc.cache.models.ecmwf_ifs025.daily;
+    d.temperature_2m_max[0] = 10;
+    d.temperature_2m_max[1] = 20;
+    d.precipitation_sum[0] = 1;
+    d.precipitation_sum[1] = 2;
+    _fc.cache.now.sunrise[1] = _fc.cache.time.daily[1] + 'T08:12';
+  });
+  seen.offline = true;
+  await page.clock.setFixedTime(midnight + 10 * 60000);
+  await page.evaluate(() => loadAll({ quiet: true }));
+  assert.match(await page.textContent('#todayMax'), /20°/);
+  assert.match(await page.textContent('#precipNow'), /2,0 mm/);
+  assert.match(await page.textContent('#heroSun'), /08:12/);
+  assert.equal(await page.textContent('#curTemp'), '-');
+  assert.match(await page.textContent('#tBody tr:first-child'), /20°/);
   assert.deepEqual(seen.errors, []);
   await ctx.close();
 });

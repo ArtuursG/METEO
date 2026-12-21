@@ -85,6 +85,7 @@ async function selectCity(g){
 
   _committedLocation={lat:S.lat,lon:S.lon,city:S.city,country:S.country,
     name:$('cityName').textContent,sub:$('heroSub').textContent};
+  if(typeof refreshCloudMap==='function'&&$('tab-cloud')?.classList.contains('on'))refreshCloudMap();
   S.geo=normCity(g);
   updateURL();
   saveRecent(g);

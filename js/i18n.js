@@ -139,6 +139,7 @@ const STR = {
 
     'err.load_failed': 'Neizdevās ielādēt datus. Pārbaudi interneta savienojumu.',
     'toast.reload_failed': 'Neizdevās ielādēt jaunos datus. Rādīti iepriekšējie.',
+    'toast.partial': 'Daļu laikapstākļu datu neizdevās atjaunot.',
     'toast.saved_shown': 'Nav savienojuma. Rāda prognozi, kas saglabāta {ago}.',
     'search.searching': 'Meklē...',
     'search.not_found': 'Pilsēta netika atrasta',
@@ -264,6 +265,7 @@ const STR = {
     'today.today_range': 'Šodien',
     'today.precip_today': 'Nokrišņi šodien',
     'today.feels': 'sajūta {n}',
+    'today.no_current': 'Pašreizējie dati nav pieejami',
     'today.src': '{model}, atjaunots {ago}',
     'today.hours': 'Nākamās stundas',
     'today.hours_meta': 'visu modeļu mediāna',
@@ -688,6 +690,7 @@ const STR = {
 
     'err.load_failed': 'Could not load data. Check your internet connection.',
     'toast.reload_failed': 'Could not load the new data. Showing the previous location.',
+    'toast.partial': 'Some weather data could not be updated.',
     'toast.saved_shown': 'No connection. Showing the forecast saved {ago}.',
     'search.searching': 'Searching...',
     'search.not_found': 'City not found',
@@ -813,6 +816,7 @@ const STR = {
     'today.today_range': 'Today',
     'today.precip_today': 'Precip. today',
     'today.feels': 'feels like {n}',
+    'today.no_current': 'Current conditions unavailable',
     'today.src': '{model}, updated {ago}',
     'today.hours': 'Next hours',
     'today.hours_meta': 'median of all models',
