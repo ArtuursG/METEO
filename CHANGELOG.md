@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v2.3.0 - 2026-12-21
 
 - Keep location, current conditions, UV, cloud map and daily values in sync across city changes, partial requests and midnight.
 - Add a precipitation window, personal alerts on the page, model freshness and optional temperature weighting from 7, 30 or 90 days of verified forecasts.
