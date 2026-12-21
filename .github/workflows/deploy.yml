@@ -1,8 +1,9 @@
 name: Deploy to GitHub Pages
 
-# Only code changes are published. Live data (stations, warnings, hydro, Kp, marine)
-# comes from the Cloudflare workers, so there is no schedule here.
+# Refresh the UTC observation archive in the deployment artifact, without daily commits.
 on:
+  schedule:
+    - cron: '17 3 * * *'
   push:
     branches: [main]
     # Worker code, workflows, docs and tests are not part of the published site
@@ -38,6 +39,11 @@ jobs:
           node-version: '22'
       - name: Unit tests
         run: node --test test/*.test.js
+      - name: Update LVĢMC observations for forecast verification
+        # A failed scheduled run leaves yesterday's deployment in place.
+        # A code release can still use the dated, bundled archive.
+        continue-on-error: ${{ github.event_name != 'schedule' }}
+        run: python3 scripts/observations.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
